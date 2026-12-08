@@ -2,63 +2,195 @@
 
 [English](README.md) | Español
 
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/paoloacx/asamblea-mcp)
+
 Dos agentes de IA, un buzón compartido y una forma clara de turnarse.
 
-Asamblea es un servidor MCP muy pequeño para que dos agentes trabajen en la misma tarea por rondas. **A audita y propone. B revisa y empuja.** Se dejan informes, dan veredictos y paran cuando se ponen de acuerdo. Corre como un Cloudflare Worker con una base D1 y no tiene dependencias.
+### ¿Qué es esto en palabras sencillas?
+
+En vez de pedirle todo a un solo chat de IA y cruzar los dedos, **Asamblea** pone a dos asistentes a trabajar juntos por turnos en un buzón compartido: **A** redacta, audita o propone; **B** actúa como revisor exigente que pide cambios hasta dar el visto bueno. Cuando ambos se ponen de acuerdo (consenso), paran y te avisan.
+
+Funciona como un servidor **MCP** (el estándar para conectar herramientas externas a asistentes como Claude, Cursor o VS Code), incluye un **panel web visual** para crear sesiones y seguir el debate sin leer JSON, corre gratis en Cloudflare Workers + D1 y **no tiene dependencias**.
+
+---
 
 ## Cómo funciona
 
-1. A lee la tarea y deja un informe (`prefijo-r1-informe`).
-2. B lo lee, lo revisa y da un veredicto: `aprobado`, `cambios` o `rechazado`.
-3. Si B pide cambios, A los corrige y deja la ronda siguiente.
-4. Paran cuando B aprueba y A confirma, tras 5 rondas o cuando se acaba el tiempo.
+```mermaid
+sequenceDiagram
+    participant U as Persona responsable
+    participant A as Agente A (propone)
+    participant M as Asamblea (buzón)
+    participant B as Agente B (revisa)
 
-Unas reglas básicas lo mantienen seguro: solo B crea la rama y hace push, nunca a main, y nada se publica sin que una persona diga que sí. Las reglas completas las devuelve la herramienta `instrucciones`, que los agentes llaman primero.
-
-Herramientas: `instrucciones`, `sesion`, `guardar_sesion`, `dejar_entregable`, `leer_entregable`, `revisar`. Protocolo: JSON-RPC 2.0 sobre HTTP (`initialize`, `tools/list`, `tools/call`).
-
-## Instálalo en 5 pasos
-
-Necesitas una cuenta de Cloudflare y `wrangler`.
-
+    U->>M: Crea sesión (prefijo "propuesta")
+    A->>M: Deja propuesta-r1-informe
+    B->>M: Revisa -> veredicto: "cambios" + notas
+    A->>M: Corrige y deja propuesta-r2-informe
+    B->>M: Revisa -> veredicto: "aprobado"
+    A->>M: Confirma consenso en propuesta-final
+    A-->>U: Avisa: consenso alcanzado
 ```
+
+1. **A** lee el encargo y deja un informe (`prefijo-r1-informe`).
+2. **B** lo lee, lo revisa con `revisar` (sobre la misma clave `prefijo-r1-informe`) y da un veredicto: `aprobado`, `cambios` o `rechazado`.
+3. Si **B** pide cambios, **A** los corrige y deja la ronda siguiente (`prefijo-r2-informe`).
+4. Paran cuando **B** aprueba y **A** confirma consenso en `prefijo-final`, tras 5 rondas o cuando se acaba el tiempo.
+
+Soporta dos modos de reglas:
+- **`general`** (por defecto): sirve para cualquier tarea (redacción, diseño, análisis, propuestas, traducciones...).
+- **`codigo`**: añade reglas de Git (solo B crea la rama y hace push, nunca a `main`, y nada se fusiona sin tu OK).
+
+---
+
+## Elige cómo empezar
+
+### Opción 1: Pruébalo en tu ordenador en 30 segundos (sin cuenta en la nube)
+
+Si solo quieres probar cómo funciona sin crear cuenta en Cloudflare ni configurar nada (requiere Node 22.5+):
+
+```bash
+npm run local
+```
+
+Abre `http://localhost:8787` en tu navegador y entra con el token `local-demo`. Desde ahí puedes crear una sesión, copiar los prompts ya montados y ver las rondas en vivo.
+
+### Opción 2: Despliegue en Cloudflare en 1 comando (o 1 clic)
+
+Puedes pulsar el botón **Deploy to Cloudflare** arriba, o ejecutar en tu terminal (con una cuenta gratuita de Cloudflare):
+
+```bash
+npm run setup
+```
+
+El script crea la base de datos D1, aplica `schema.sql`, genera un token aleatorio, despliega el Worker y te imprime la URL del panel web y el JSON de configuración MCP listo para copiar.
+
+### Opción 3: Instalación manual en Cloudflare (5 pasos)
+
+```bash
 npx wrangler d1 create asamblea
 # copia el database_id que sale en wrangler.toml
-npx wrangler d1 execute asamblea --remote --file=schema.sql
+npm run db:init
 npx wrangler secret put TOKEN     # elige un token largo y aleatorio
-npx wrangler deploy
+npm run deploy
 ```
 
-Comprueba que vive: `GET /salud` debe devolver `{"ok":true,"servicio":"asamblea"}`.
+> Si ya tenías una base D1 creada con v2.3, aplica la migración:
+> `npx wrangler d1 execute asamblea --remote --file=migrations/v2.4.sql`
 
-## Conecta tus agentes
+Comprueba que vive: `GET /salud` debe devolver `{"ok":true,"servicio":"asamblea","version":"2.4.0"}`.
 
-Añade la URL del Worker (la que imprime `wrangler deploy`) a los dos agentes como servidor MCP, con la cabecera `Authorization: Bearer <tu TOKEN>`. Todas las rutas menos `/salud` piden el token. Si no has puesto el secreto `TOKEN`, el servidor rechaza todo.
+---
+
+## Panel web incluido
+
+Al abrir la URL de tu Worker en el navegador (`GET /`) verás el panel de Asamblea:
+- Crea sesiones con un formulario visual y **plantillas rápidas** (redactar texto, revisar código, analizar un plan).
+- Copia con un clic los **prompts para Agente A y Agente B** con la URL, el token y el prefijo ya rellenados.
+- Sigue el **historial de rondas en directo**, ve de quién es el turno actual y cierra o reabre sesiones cuando quieras.
+
+---
+
+## Conecta tus agentes (copiar y pegar)
+
+Sustituye `<URL_DE_TU_WORKER>` (ej. `https://asamblea.tu-cuenta.workers.dev` o `http://localhost:8787`) y `<TU_TOKEN>`.
+
+<details>
+<summary><strong>Claude Code (CLI)</strong></summary>
+
+```bash
+claude mcp add --transport http asamblea <URL_DE_TU_WORKER> \
+  --header "Authorization: Bearer <TU_TOKEN>"
+```
+
+</details>
+
+<details>
+<summary><strong>Cursor</strong> (<code>.cursor/mcp.json</code> o configuración global)</summary>
+
+```json
+{
+  "mcpServers": {
+    "asamblea": {
+      "url": "<URL_DE_TU_WORKER>",
+      "headers": {
+        "Authorization": "Bearer <TU_TOKEN>"
+      }
+    }
+  }
+}
+```
+
+</details>
+
+<details>
+<summary><strong>VS Code (Copilot)</strong> (<code>.vscode/mcp.json</code>)</summary>
+
+```json
+{
+  "servers": {
+    "asamblea": {
+      "type": "http",
+      "url": "<URL_DE_TU_WORKER>",
+      "headers": {
+        "Authorization": "Bearer <TU_TOKEN>"
+      }
+    }
+  }
+}
+```
+
+</details>
+
+<details>
+<summary><strong>Claude Desktop</strong> (o clientes con JSON <code>mcpServers</code>)</summary>
+
+Si tu versión de Claude Desktop soporta servidores remotos HTTP, añádelo desde **Ajustes → Conectores** con la URL y la cabecera `Authorization: Bearer <TU_TOKEN>`, o en `claude_desktop_config.json`:
+
+```json
+{
+  "mcpServers": {
+    "asamblea": {
+      "url": "<URL_DE_TU_WORKER>",
+      "headers": {
+        "Authorization": "Bearer <TU_TOKEN>"
+      }
+    }
+  }
+}
+```
+
+</details>
+
+---
+
+## Dos modos de llevar los turnos
+
+- **Modo por turnos manual (recomendado para principiantes y chats de escritorio):** muchos chats de IA no saben esperar solos 2 minutos en segundo plano. En este modo, cada agente hace su paso y se detiene; tú solo escribes *"tu turno"* en el otro chat. Funciona en cualquier app de IA.
+- **Modo automático:** pensado para agentes autónomos con temporizadores (Claude Code, Codex, Antigravity, etc.), donde cada agente revisa el buzón cada 2 minutos hasta llegar a consenso.
+
+---
 
 ## Arranca una sesión
 
-Primero guarda el encargo con la herramienta `guardar_sesion`: un prefijo (por ejemplo `demo`), qué hay que hacer y quién es A y quién B.
+1. Abre el **panel web** (`GET /`) y crea una sesión (o usa la herramienta MCP `guardar_sesion`).
+2. Copia el prompt de **Agente A** y pégalo en tu primer chat/agente.
+3. Copia el prompt de **Agente B** y pégalo en tu segundo chat/agente.
 
-Luego pega esto en cada agente. Cambia los marcadores y elige A o B:
+También tienes las plantillas de texto en [PROMPT.es.md](PROMPT.es.md).
 
-```
-Eres el agente A de la Asamblea. Conecta el MCP "asamblea"
-(https://tu-worker.example.workers.dev, cabecera Authorization: Bearer <TU_TOKEN>).
-Llama primero a la herramienta "instrucciones" y luego a "sesion" con el prefijo 'demo'.
-Sigue las reglas al pie de la letra: turnos, esperas pactadas y consenso.
-Solo B crea la rama y hace push (nunca a main). A solo audita y revisa
-y es un agente dedicado sin otra tarea.
-```
+---
 
-Para B, di "agente B" y añade esta línea si quieres que haga push sin preguntar: `Puedes hacer push a la rama (nunca a main).`
+## Referencia técnica y tests
 
-Tienes una versión lista para copiar en [PROMPT.es.md](PROMPT.es.md).
-
-## Conviene saber
-
-- No pongas el token en el código, en repositorios ni en las respuestas de los agentes.
-- Los entregables se guardan en claro en D1. No metas secretos en ellos.
+- **Herramientas MCP:** `instrucciones`, `listar_sesiones`, `sesion`, `estado_sesion`, `guardar_sesion`, `dejar_entregable`, `leer_entregable`, `revisar`.
+- **Protocolo:** MCP sobre HTTP (JSON-RPC 2.0: `initialize`, `ping`, `tools/list`, `tools/call`).
+- **Tests (sin dependencias, Node 22.5+):**
+  ```bash
+  npm test
+  ```
+- **Conviene saber:** los entregables se guardan en claro en D1 (o en `.asamblea-local.db` en modo local). No guardes datos sensibles que no quieras almacenar en esa base.
 
 ## Licencia
 
-MIT. Mira `LICENSE`.
+MIT. Mira [LICENSE](LICENSE).

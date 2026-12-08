@@ -1,0 +1,7 @@
+node_modules/
+.wrangler/
+.dev.vars
+.env
+.env.*
+.asamblea-local.db*
+.DS_Store

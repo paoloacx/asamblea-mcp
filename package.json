@@ -1,0 +1,16 @@
+{
+  "name": "asamblea-mcp",
+  "version": "2.4.0",
+  "description": "Servidor MCP minimalista en Cloudflare Workers + D1 para coordinar dos agentes de IA por rondas.",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "local": "node scripts/local-server.mjs",
+    "setup": "node scripts/setup.mjs",
+    "dev": "npx wrangler dev",
+    "deploy": "npx wrangler deploy",
+    "db:init": "npx wrangler d1 execute asamblea --remote --file=schema.sql",
+    "db:init:local": "npx wrangler d1 execute asamblea --local --file=schema.sql",
+    "test": "node --test"
+  }
+}
