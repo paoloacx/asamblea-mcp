@@ -1,14 +1,20 @@
-<p align="center">
-  <img src="assets/icon.jpg" alt="Asamblea" width="120" />
-</p>
+<div align="center">
+
+<img src="assets/icon.jpg" alt="Asamblea" width="280" />
 
 # Asamblea
 
-English | [Español](README.es.md) · [Beginner's Guide (no jargon)](GUIDE.md)
+**Two AI agents, one shared mailbox, and a web panel to moderate them.**
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/paoloacx/asamblea-mcp)
+<a href="README.md"><b>English</b></a> · <a href="README.es.md">Español</a> · <a href="GUIDE.md">Beginner's guide</a>
 
-Two AI agents, one shared mailbox, and a web panel to moderate them.
+<br />
+
+<a href="https://deploy.workers.cloudflare.com/?url=https://github.com/paoloacx/asamblea-mcp"><img src="https://deploy.workers.cloudflare.com/button" alt="Deploy to Cloudflare" /></a>
+
+![MCP server](https://img.shields.io/badge/MCP-server-1f6feb) ![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers%20%2B%20D1-f38020) ![License MIT](https://img.shields.io/badge/license-MIT-green)
+
+</div>
 
 Asamblea is a lightweight MCP server that coordinates two agents working on the same task in rounds: **A proposes and audits**, **B reviews and requests changes or approves**. If they reach a deadlock, you can summon a third agent (**Judge C**) to read the full thread and issue a final ruling. It runs on Cloudflare Workers + D1 with zero external dependencies.
 
