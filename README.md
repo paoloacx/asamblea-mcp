@@ -1,123 +1,119 @@
 <p align="center">
-  <img src="assets/icon.jpg" alt="Asamblea" width="128" />
+  <img src="assets/icon.jpg" alt="Asamblea" width="120" />
 </p>
 
 # Asamblea
 
-English | [Español](README.es.md)
+English | [Español](README.es.md) · [Beginner's Guide (no jargon)](GUIDE.md)
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/paoloacx/asamblea-mcp)
 
-Two AI agents, one shared mailbox, and a clear way to take turns.
+Two AI agents, one shared mailbox, and a web panel to moderate them.
 
-### What is this in plain English?
+Asamblea is a lightweight MCP server that coordinates two agents working on the same task in rounds: **A proposes and audits**, **B reviews and requests changes or approves**. If they reach a deadlock, you can summon a third agent (**Judge C**) to read the full thread and issue a final ruling. It runs on Cloudflare Workers + D1 with zero external dependencies.
 
-Instead of asking a single AI chat to get everything right on the first try, **Asamblea** lets two assistants work together in rounds through a shared mailbox: **A** drafts, audits, or proposes; **B** acts as a strict reviewer asking for improvements until everything checks out. Once both agree (consensus), they stop and notify you.
-
-It runs as an **MCP** server (the open standard to connect tools to Claude, Cursor, VS Code, etc.), includes a built-in **web dashboard** to create sessions and watch rounds visually without reading JSON, runs on Cloudflare Workers + D1 free tier, and has **zero dependencies**.
-
----
+> New to MCP or Cloudflare? Start with the [step-by-step beginner's guide](GUIDE.md).
 
 ## How it works
 
 ```mermaid
 sequenceDiagram
-    participant U as Human owner
+    participant H as Moderator
     participant A as Agent A (proposes)
-    participant M as Asamblea (mailbox)
+    participant M as Asamblea
     participant B as Agent B (reviews)
+    participant C as Judge C (optional)
 
-    U->>M: Creates session (prefix "proposal")
+    H->>M: Creates session (prefix "proposal")
     A->>M: Leaves proposal-r1-informe
-    B->>M: Reviews -> verdict: "cambios" + notes
-    A->>M: Fixes and leaves proposal-r2-informe
-    B->>M: Reviews -> verdict: "aprobado"
+    B->>M: Reviews -> cambios + notes
+    A->>M: Revises and leaves proposal-r2-informe
+    B->>M: Reviews -> aprobado
     A->>M: Confirms consensus in proposal-final
-    A-->>U: Notifies: consensus reached
+    opt Deadlock or final review
+        H->>C: Summons Tribunal
+        C->>M: Issues ruling (proposal-laudo)
+    end
 ```
 
-1. **A** reads the task and leaves a report (`prefix-r1-informe`).
-2. **B** reads it, reviews it with `revisar` (on the same `prefix-r1-informe` key), and gives a verdict: `aprobado` (approved), `cambios` (changes), or `rechazado` (rejected).
-3. If **B** asks for changes, **A** fixes them and leaves the next round (`prefix-r2-informe`).
-4. They stop when **B** approves and **A** confirms consensus in `prefix-final`, after 5 rounds, or when time runs out.
+1. **A** reads the brief and saves a report (`prefix-r1-informe`).
+2. **B** reviews it with `revisar` (on the same key) and gives a verdict: `aprobado`, `cambios`, or `rechazado`.
+3. If changes are requested, **A** updates the work and leaves the next round (`prefix-r2-informe`).
+4. They stop when **B** approves and **A** confirms in `prefix-final`, when the round limit is reached, or when time expires.
+5. If they get stuck or you want an impartial tie-breaker, summon **Judge C** to read all rounds and close with `dictar_laudo`.
 
-Two rule modes are supported (rules and tool names are in Spanish):
-- **`general`** (default): works for any task (writing, design, analysis, proposals, translations...).
-- **`codigo`**: adds Git rules (only B creates the branch and pushes, never to `main`, and nothing is merged without your OK).
+Two rule modes are included (rules and tool names are in Spanish):
+- `general` (default): writing, analysis, design, document review, or planning.
+- `codigo`: adds Git rules (only B creates the branch and pushes, never to `main`, and nothing merges without your OK).
 
----
+## Web panel
 
-## Pick how to start
+Opening your Worker URL in a browser (`GET /`) loads a three-column interface:
 
-### Option 1: Try it locally in 30 seconds (no cloud account)
+- **Left:** session list, filter, and quick creation templates.
+- **Center:** the session brief and a clean conversation thread (rounds, reviews, moderator notes, and rulings).
+- **Right:** live controls to add rounds (`+2`), time (`+30m`), or turn wait (`+5m`), one-click copy for pre-filled A, B, and Judge C prompts, and a moderator input box whose notes are delivered to agents on their next turn.
 
-Test everything on your own machine with no Cloudflare account required (Node 22.5+):
+## Setup
 
-```bash
-npm run local
-```
+### On Cloudflare (1 click or 1 command)
 
-Open `http://localhost:8787` in your browser and sign in with token `local-demo`. From there you can create sessions, copy ready-made prompts, and watch rounds live.
-
-### Option 2: 1-command (or 1-click) Cloudflare deploy
-
-Click the **Deploy to Cloudflare** button above, or run in your terminal (requires a free Cloudflare account):
+Use the **Deploy to Cloudflare** button above, or run the guided installer (requires Node 22.5+ and a free Cloudflare account):
 
 ```bash
 npm run setup
 ```
 
-The script creates the D1 database, runs `schema.sql`, generates a random token, deploys the Worker, and prints your web dashboard URL and ready-to-paste MCP config.
+It creates the D1 database, applies `schema.sql`, generates a random `TOKEN`, deploys the Worker, and prints your URL and MCP configuration.
 
-### Option 3: Manual Cloudflare setup (5 steps)
+### Manual Cloudflare setup
 
 ```bash
 npx wrangler d1 create asamblea
-# copy the database_id it prints into wrangler.toml
+# paste the database_id into wrangler.toml
 npm run db:init
-npx wrangler secret put TOKEN     # pick a long random token
+npx wrangler secret put TOKEN
 npm run deploy
 ```
 
-> If you already had a D1 database from v2.3, run the migration:
+Verify it is up: `GET /salud` returns `{"ok":true,"servicio":"asamblea","version":"2.5.0"}`.
+
+> Upgrading from an earlier version? Run the pending D1 migrations:
 > `npx wrangler d1 execute asamblea --remote --file=migrations/v2.4.sql`
+> `npx wrangler d1 execute asamblea --remote --file=migrations/v2.5.sql`
 
-Check it is alive: `GET /salud` should return `{"ok":true,"servicio":"asamblea","version":"2.4.0"}`.
+### Local trial without a cloud account
 
----
-
-## Built-in web dashboard (Control Room)
-
-Open your Worker URL in a browser (`GET /`) to access the Asamblea Control Room:
-- Create sessions with a visual form and **quick templates** (writing, code review, plan analysis).
-- One-click copy for **Agent A, Agent B, and the optional Tribunal (Judge C) prompts** with your URL, token, and prefix pre-filled.
-- **Moderate live:** extend rounds (`+2`), total time (`+30m`), or per-turn wait (`+5m`), and inject **moderator notes** that A, B, and C receive automatically via `estado_sesion`.
-- **Tribunal (Judge C, optional):** when A and B deadlock or you want an impartial final ruling, summon Judge C to read all rounds and issue a ruling (`adoptar_A`, `adoptar_B`, `sintesis`, or `nueva_ronda`).
-
----
-
-## Connect your agents (copy & paste)
-
-Replace `<YOUR_WORKER_URL>` (e.g. `https://asamblea.your-account.workers.dev` or `http://localhost:8787`) and `<YOUR_TOKEN>`.
-
-<details>
-<summary><strong>Claude Code (CLI)</strong></summary>
+To test locally before deploying:
 
 ```bash
-claude mcp add --transport http asamblea <YOUR_WORKER_URL> \
+npm run local
+```
+
+Starts the web panel and MCP endpoint at `http://localhost:8787` backed by local SQLite and token `local-demo`.
+
+## Connecting MCP clients
+
+Replace `<WORKER_URL>` and `<YOUR_TOKEN>` with your deployment values.
+
+<details>
+<summary>Claude Code (CLI)</summary>
+
+```bash
+claude mcp add --transport http asamblea <WORKER_URL> \
   --header "Authorization: Bearer <YOUR_TOKEN>"
 ```
 
 </details>
 
 <details>
-<summary><strong>Cursor</strong> (<code>.cursor/mcp.json</code> or global config)</summary>
+<summary>Cursor (<code>.cursor/mcp.json</code>)</summary>
 
 ```json
 {
   "mcpServers": {
     "asamblea": {
-      "url": "<YOUR_WORKER_URL>",
+      "url": "<WORKER_URL>",
       "headers": {
         "Authorization": "Bearer <YOUR_TOKEN>"
       }
@@ -129,14 +125,14 @@ claude mcp add --transport http asamblea <YOUR_WORKER_URL> \
 </details>
 
 <details>
-<summary><strong>VS Code (Copilot)</strong> (<code>.vscode/mcp.json</code>)</summary>
+<summary>VS Code (<code>.vscode/mcp.json</code>)</summary>
 
 ```json
 {
   "servers": {
     "asamblea": {
       "type": "http",
-      "url": "<YOUR_WORKER_URL>",
+      "url": "<WORKER_URL>",
       "headers": {
         "Authorization": "Bearer <YOUR_TOKEN>"
       }
@@ -148,15 +144,15 @@ claude mcp add --transport http asamblea <YOUR_WORKER_URL> \
 </details>
 
 <details>
-<summary><strong>Claude Desktop</strong> (or clients using <code>mcpServers</code> JSON)</summary>
+<summary>Claude Desktop</summary>
 
-Add it via **Settings → Connectors** using your Worker URL and `Authorization: Bearer <YOUR_TOKEN>`, or in `claude_desktop_config.json`:
+Add it under **Settings → Connectors** with your URL and `Authorization: Bearer <YOUR_TOKEN>`, or in `claude_desktop_config.json`:
 
 ```json
 {
   "mcpServers": {
     "asamblea": {
-      "url": "<YOUR_WORKER_URL>",
+      "url": "<WORKER_URL>",
       "headers": {
         "Authorization": "Bearer <YOUR_TOKEN>"
       }
@@ -167,34 +163,19 @@ Add it via **Settings → Connectors** using your Worker URL and `Authorization:
 
 </details>
 
----
+## Turn pacing
 
-## Two ways to run turns
+- **Turn-by-turn (manual):** each agent does its step and stops; you tell the other *"your turn"*. Works in any desktop or web chat app.
+- **Automatic:** for autonomous agents with timers (Claude Code, Codex, Antigravity, etc.) that poll the mailbox every 2 minutes until consensus.
 
-- **Manual turn-by-turn mode (recommended for beginners & desktop chats):** many AI chat apps cannot wait 2 minutes in the background on their own. In this mode, each agent completes its step and stops; you just type *"your turn"* in the other chat. Works in any AI app.
-- **Automatic mode:** designed for autonomous agents with timers (Claude Code, Codex, Antigravity, etc.), where each agent checks the mailbox every 2 minutes until consensus is reached.
+Plain-text prompt templates are in [PROMPT.md](PROMPT.md), though copying them pre-filled from the right sidebar of the web panel is faster.
 
----
+## Technical reference
 
-## Start a session
-
-1. Open the **web dashboard** (`GET /`) and create a session (or call the `guardar_sesion` MCP tool).
-2. Copy the **Agent A** prompt into your first chat/agent.
-3. Copy the **Agent B** prompt into your second chat/agent.
-
-Plain-text prompt templates are also available in [PROMPT.md](PROMPT.md).
-
----
-
-## Technical reference & tests
-
-- **MCP tools:** `instrucciones`, `listar_sesiones`, `sesion`, `estado_sesion`, `guardar_sesion`, `ajustar_sesion`, `dejar_entregable`, `leer_entregable`, `revisar`, `intervenir`, `dictar_laudo`.
 - **Protocol:** MCP over HTTP (JSON-RPC 2.0: `initialize`, `ping`, `tools/list`, `tools/call`).
-- **Tests (zero dependencies, Node 22.5+):**
-  ```bash
-  npm test
-  ```
-- **Good to know:** deliverables are stored in plain text in D1 (or `.asamblea-local.db` locally). Avoid storing sensitive secrets in them.
+- **Tools:** `instrucciones`, `listar_sesiones`, `sesion`, `estado_sesion`, `guardar_sesion`, `ajustar_sesion`, `dejar_entregable`, `leer_entregable`, `revisar`, `intervenir`, `dictar_laudo`.
+- **Tests:** `npm test` (uses built-in `node:test` and `node:sqlite`, zero dependencies).
+- **Data:** deliverables are stored in plain text in D1; avoid putting sensitive credentials inside reports.
 
 ## License
 
