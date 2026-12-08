@@ -1,5 +1,5 @@
 // Panel web de Asamblea v2.5 servido por el propio Worker en GET /
-// Cero dependencias externas: HTML semantico + CSS moderno (light-dark) + JS vanilla contra el endpoint MCP.
+// Layout clasico de 3 columnas: Sesiones (izq) | Hilo de conversacion limpio (centro) | Herramientas y moderacion (der)
 
 import { ICON_DATA_URI } from "./icon-data.js";
 
@@ -23,8 +23,8 @@ export function renderDashboardHtml(version) {
       --border: light-dark(#e2e6ef, #2a3245);
       --text: light-dark(#141925, #eff2f8);
       --muted: light-dark(#5c6578, #94a0b8);
-      --brand: light-dark(#1d4ed8, #60a5fa);
-      --brand-hover: light-dark(#1e40af, #93c5fd);
+      --brand: light-dark(#2563eb, #60a5fa);
+      --brand-hover: light-dark(#1d4ed8, #93c5fd);
       --brand-text: light-dark(#ffffff, #0b1120);
       --gold: light-dark(#9a6b16, #e8bc5c);
       --gold-bg: light-dark(#fef8e7, #2b2310);
@@ -42,12 +42,13 @@ export function renderDashboardHtml(version) {
       --info-fg: light-dark(#1e40af, #93c5fd);
       --shadow: light-dark(0 1px 3px rgba(15,23,42,.06), 0 1px 4px rgba(0,0,0,.35));
       --shadow-lg: light-dark(0 12px 32px rgba(15,23,42,.1), 0 12px 32px rgba(0,0,0,.5));
-      --radius: 14px;
-      --radius-sm: 9px;
+      --radius: 12px;
+      --radius-sm: 8px;
       accent-color: var(--brand);
     }
 
     * { box-sizing: border-box; }
+    html, body { height: 100%; }
     body {
       margin: 0;
       font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -55,6 +56,8 @@ export function renderDashboardHtml(version) {
       color: var(--text);
       line-height: 1.5;
       -webkit-font-smoothing: antialiased;
+      display: flex;
+      flex-direction: column;
     }
 
     header {
@@ -62,25 +65,23 @@ export function renderDashboardHtml(version) {
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      padding: 12px 22px;
+      padding: 10px 18px;
       background: var(--surface);
       border-bottom: 1px solid var(--border);
-      position: sticky;
-      top: 0;
-      z-index: 20;
+      flex-shrink: 0;
     }
 
-    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.05rem; letter-spacing: -.01em; }
-    .brand-icon { width: 32px; height: 32px; border-radius: 8px; object-fit: cover; box-shadow: var(--shadow); }
-    .login-icon { width: 76px; height: 76px; border-radius: 18px; object-fit: cover; margin: 0 auto 14px; display: block; box-shadow: var(--shadow-lg); }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.02rem; letter-spacing: -.01em; }
+    .brand-icon { width: 30px; height: 30px; border-radius: 7px; object-fit: cover; box-shadow: var(--shadow); }
+    .login-icon { width: 72px; height: 72px; border-radius: 16px; object-fit: cover; margin: 0 auto 14px; display: block; box-shadow: var(--shadow-lg); }
 
     .pill {
       display: inline-flex;
       align-items: center;
-      gap: 5px;
-      padding: 3px 10px;
+      gap: 4px;
+      padding: 2px 9px;
       border-radius: 999px;
-      font-size: 0.76rem;
+      font-size: 0.74rem;
       font-weight: 600;
       background: var(--surface-3);
       color: var(--muted);
@@ -99,10 +100,10 @@ export function renderDashboardHtml(version) {
       cursor: pointer;
       border: 1px solid var(--border);
       background: var(--surface);
-      padding: 8px 14px;
+      padding: 7px 12px;
       border-radius: var(--radius-sm);
       font-weight: 600;
-      font-size: 0.88rem;
+      font-size: 0.85rem;
       transition: background .15s, border-color .15s, transform .08s;
       display: inline-flex;
       align-items: center;
@@ -111,197 +112,211 @@ export function renderDashboardHtml(version) {
     }
     button:hover { background: var(--surface-2); }
     button:active { transform: translateY(1px); }
-    button.primary {
-      background: var(--brand);
-      color: var(--brand-text);
-      border-color: transparent;
-    }
+    button.primary { background: var(--brand); color: var(--brand-text); border-color: transparent; }
     button.primary:hover { background: var(--brand-hover); }
-    button.gold-btn {
-      background: var(--gold-bg);
-      color: var(--gold);
-      border-color: var(--gold-border);
-    }
-    button.gold-btn:hover { filter: brightness(0.97); }
-    button.mod-btn {
-      background: var(--mod-bg);
-      color: var(--mod);
-      border-color: var(--mod-border);
-    }
+    button.gold-btn { background: var(--gold-bg); color: var(--gold); border-color: var(--gold-border); }
+    button.mod-btn { background: var(--mod-bg); color: var(--mod); border-color: var(--mod-border); }
     button.ghost { background: transparent; border-color: transparent; color: var(--muted); }
     button.ghost:hover { background: var(--surface-3); color: var(--text); }
     button.sm { padding: 5px 10px; font-size: 0.8rem; border-radius: 7px; }
-    button.xs { padding: 3px 8px; font-size: 0.75rem; border-radius: 6px; }
-    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    button.xs { padding: 3px 8px; font-size: 0.74rem; border-radius: 6px; }
+    button.full { width: 100%; }
 
     input, textarea, select {
       width: 100%;
-      padding: 9px 12px;
+      padding: 8px 11px;
       border-radius: var(--radius-sm);
       border: 1px solid var(--border);
       background: var(--surface);
-      font-size: 0.92rem;
+      font-size: 0.88rem;
     }
-    input:focus, textarea:focus, select:focus {
-      outline: 2px solid var(--brand);
-      outline-offset: -1px;
-    }
-    textarea { min-height: 104px; resize: vertical; }
-    label { display: block; font-size: 0.84rem; font-weight: 600; margin-bottom: 5px; }
-    .field { margin-bottom: 14px; }
-    .hint { font-size: 0.8rem; color: var(--muted); margin-top: 4px; }
+    input:focus, textarea:focus, select:focus { outline: 2px solid var(--brand); outline-offset: -1px; }
+    textarea { min-height: 88px; resize: vertical; }
+    label { display: block; font-size: 0.82rem; font-weight: 600; margin-bottom: 4px; }
+    .field { margin-bottom: 12px; }
+    .hint { font-size: 0.78rem; color: var(--muted); margin-top: 4px; }
 
     /* Login */
     .login-wrap {
-      max-width: 480px;
+      max-width: 460px;
       margin: 56px auto;
-      padding: 32px;
+      padding: 30px;
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 18px;
+      border-radius: 16px;
       box-shadow: var(--shadow-lg);
     }
-    .login-wrap h1 { margin: 0 0 6px; font-size: 1.45rem; text-align: center; }
-    .login-sub { margin: 0 0 22px; color: var(--muted); font-size: 0.93rem; text-align: center; }
-    .steps-mini {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
-      margin-bottom: 22px;
-    }
+    .login-wrap h1 { margin: 0 0 6px; font-size: 1.4rem; text-align: center; }
+    .login-sub { margin: 0 0 20px; color: var(--muted); font-size: 0.9rem; text-align: center; }
+    .steps-mini { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 20px; }
     .step-chip {
       background: var(--surface-2);
       border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px 8px;
+      border-radius: 9px;
+      padding: 9px 7px;
       text-align: center;
-      font-size: 0.76rem;
+      font-size: 0.75rem;
       color: var(--muted);
     }
-    .step-chip strong { display: block; color: var(--text); font-size: 0.82rem; margin-bottom: 2px; }
+    .step-chip strong { display: block; color: var(--text); font-size: 0.8rem; margin-bottom: 2px; }
 
-    /* App shell */
-    .layout {
+    /* 3-Column App Shell */
+    .app-shell {
+      flex: 1;
+      min-height: 0;
       display: grid;
-      grid-template-columns: 290px 1fr;
-      min-height: calc(100vh - 57px);
+      grid-template-columns: 248px minmax(0, 1fr) 330px;
     }
-    @media (max-width: 860px) {
-      .layout { grid-template-columns: 1fr; }
-      aside { border-right: none; border-bottom: 1px solid var(--border); }
+    @media (max-width: 1120px) {
+      .app-shell { grid-template-columns: 220px minmax(0, 1fr) 300px; }
+    }
+    @media (max-width: 900px) {
+      html, body { height: auto; }
+      .app-shell { grid-template-columns: 1fr; }
+      .sidebar-left, .sidebar-right { border: none; border-bottom: 1px solid var(--border); overflow: visible; }
+      .center-pane { overflow: visible; }
     }
 
-    aside {
+    .sidebar-left {
       background: var(--surface);
       border-right: 1px solid var(--border);
-      padding: 16px;
+      padding: 14px;
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 10px;
+      overflow-y: auto;
     }
 
-    .session-list { display: flex; flex-direction: column; gap: 6px; }
+    .center-pane {
+      background: var(--bg);
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .center-topbar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 22px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+
+    .center-body {
+      padding: 20px 24px 36px;
+      max-width: 860px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .sidebar-right {
+      background: var(--surface);
+      border-left: 1px solid var(--border);
+      padding: 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .tool-section {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .tool-section.gold { background: var(--gold-bg); border-color: var(--gold-border); }
+    .tool-section.mod { background: var(--mod-bg); border-color: var(--mod-border); }
+    .tool-title {
+      font-size: 0.74rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .05em;
+      color: var(--muted);
+      margin: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .tool-section.gold .tool-title { color: var(--gold); }
+    .tool-section.mod .tool-title { color: var(--mod); }
+
+    .stat-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.85rem;
+    }
+    .stat-row:last-of-type { border-bottom: none; padding-bottom: 0; }
+    .stat-label { color: var(--muted); font-size: 0.82rem; }
+    .stat-val { font-weight: 700; font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: 6px; }
+
+    .session-list { display: flex; flex-direction: column; gap: 4px; }
     .session-item {
       text-align: left;
       width: 100%;
-      padding: 11px 12px;
-      border-radius: 10px;
+      padding: 9px 11px;
+      border-radius: 9px;
       border: 1px solid transparent;
       background: transparent;
       display: flex;
       flex-direction: column;
-      gap: 4px;
+      gap: 3px;
       align-items: stretch;
     }
     .session-item:hover { background: var(--surface-2); }
-    .session-item.active { background: var(--surface-2); border-color: var(--brand); }
+    .session-item.active { background: var(--brand); color: var(--brand-text); }
+    .session-item.active .session-item-meta { color: var(--brand-text); opacity: 0.85; }
+    .session-item.active .pill { background: rgba(255,255,255,.22); color: var(--brand-text); border-color: transparent; }
     .session-item-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; width: 100%; }
-    .session-item-meta { font-size: 0.76rem; color: var(--muted); }
+    .session-item-meta { font-size: 0.74rem; color: var(--muted); }
 
-    main { padding: 24px; max-width: 1020px; width: 100%; margin: 0 auto; }
-
-    .card {
+    /* Conversation thread cards */
+    .encargo-card {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      padding: 20px 22px;
+      padding: 14px 16px;
       margin-bottom: 16px;
       box-shadow: var(--shadow);
     }
-    .card h2, .card h3 { margin: 0 0 10px; letter-spacing: -.01em; }
-    .card-gold {
-      background: var(--gold-bg);
-      border-color: var(--gold-border);
+    .encargo-text {
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-size: 0.9rem;
+      margin-top: 8px;
+      color: var(--text);
     }
-    .card-mod {
-      background: var(--mod-bg);
-      border-color: var(--mod-border);
-    }
-
-    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-    .between { justify-content: space-between; }
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
-    .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 14px 0; }
-    @media (max-width: 720px) {
-      .kpi-grid, .grid-3, .grid-2 { grid-template-columns: 1fr; }
-    }
-
-    .kpi {
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      border-radius: 11px;
-      padding: 12px 14px;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-    .kpi-label { font-size: 0.74rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 700; }
-    .kpi-value { font-size: 1.05rem; font-weight: 700; font-variant-numeric: tabular-nums; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-
-    .agent-card {
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 14px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      gap: 10px;
-    }
-    .agent-card.judge { background: var(--gold-bg); border-color: var(--gold-border); }
-    .agent-card h4 { margin: 0 0 3px; font-size: 0.94rem; }
-    .agent-card p { margin: 0; font-size: 0.8rem; color: var(--muted); }
-
-    .tpl-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px; }
-    @media (max-width: 680px) { .tpl-grid { grid-template-columns: 1fr; } }
-    .tpl-btn {
-      flex-direction: column;
-      align-items: flex-start;
-      text-align: left;
-      padding: 12px 14px;
-      background: var(--surface-2);
-      gap: 3px;
-    }
-    .tpl-btn span { font-size: 0.78rem; color: var(--muted); font-weight: 400; }
 
     .next-callout {
-      padding: 11px 14px;
-      border-radius: 10px;
+      padding: 9px 13px;
+      border-radius: 9px;
       background: var(--info-bg);
       color: var(--info-fg);
-      font-size: 0.88rem;
+      font-size: 0.84rem;
       font-weight: 600;
-      margin-bottom: 12px;
+      margin-bottom: 14px;
     }
 
-    .timeline { display: flex; flex-direction: column; gap: 12px; }
+    .timeline { display: flex; flex-direction: column; gap: 14px; }
     .entry {
       border: 1px solid var(--border);
       border-left: 4px solid var(--brand);
-      border-radius: 11px;
-      padding: 15px 17px;
+      border-radius: var(--radius);
+      padding: 16px 18px;
       background: var(--surface);
+      box-shadow: var(--shadow);
     }
     .entry.entry-mod { border-left-color: var(--mod); background: var(--mod-bg); border-color: var(--mod-border); }
     .entry.entry-judge { border-left-color: var(--gold); background: var(--gold-bg); border-color: var(--gold-border); }
@@ -312,15 +327,11 @@ export function renderDashboardHtml(version) {
       word-break: break-word;
       font-size: 0.92rem;
       margin: 10px 0 0;
-      padding: 12px 14px;
-      border-radius: 9px;
-      background: var(--surface-2);
-      border: 1px solid var(--border);
+      line-height: 1.58;
     }
-    .entry-mod .entry-body, .entry-judge .entry-body { background: var(--surface); }
 
     .review-box {
-      margin-top: 10px;
+      margin-top: 12px;
       padding: 11px 14px;
       border-left: 3px solid var(--brand);
       background: var(--surface-2);
@@ -329,35 +340,67 @@ export function renderDashboardHtml(version) {
       white-space: pre-wrap;
     }
 
+    /* Create form */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px 22px;
+      box-shadow: var(--shadow);
+    }
+    .card h2 { margin: 0 0 8px; font-size: 1.2rem; }
+    .tpl-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+    @media (max-width: 680px) { .tpl-grid { grid-template-columns: 1fr; } }
+    .tpl-btn { flex-direction: column; align-items: flex-start; text-align: left; padding: 10px 12px; background: var(--surface-2); gap: 2px; }
+    .tpl-btn span { font-size: 0.76rem; color: var(--muted); font-weight: 400; }
+
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .between { justify-content: space-between; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+
     pre.code {
       white-space: pre-wrap;
       word-break: break-word;
-      background: var(--surface-2);
+      background: var(--surface);
       border: 1px solid var(--border);
-      padding: 12px;
-      border-radius: 9px;
-      font-size: 0.81rem;
+      padding: 10px;
+      border-radius: 8px;
+      font-size: 0.76rem;
       margin: 6px 0 0;
-      overflow-x: auto;
+      max-height: 180px;
+      overflow: auto;
     }
 
-    details { margin-top: 10px; }
-    summary { cursor: pointer; font-size: 0.85rem; font-weight: 600; color: var(--muted); }
-    .error-msg { color: var(--err-fg); background: var(--err-bg); padding: 10px 14px; border-radius: 9px; font-size: 0.88rem; margin-bottom: 12px; }
-    .empty { color: var(--muted); font-size: 0.93rem; padding: 32px 16px; text-align: center; }
+    details summary { cursor: pointer; font-size: 0.82rem; font-weight: 600; color: var(--muted); }
+    .error-msg { color: var(--err-fg); background: var(--err-bg); padding: 10px 12px; border-radius: 8px; font-size: 0.85rem; margin-bottom: 12px; }
+    .empty { color: var(--muted); font-size: 0.92rem; padding: 48px 16px; text-align: center; }
     .hidden { display: none !important; }
-    .check-inline { display: inline-flex; align-items: center; gap: 6px; font-size: 0.84rem; font-weight: 500; margin: 0; }
+    .check-inline { display: inline-flex; align-items: center; gap: 6px; font-size: 0.82rem; font-weight: 500; margin: 0; }
     .check-inline input { width: auto; }
+
+    /* Bottom status bar */
+    footer.statusbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 16px;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      font-size: 0.76rem;
+      color: var(--muted);
+      flex-shrink: 0;
+    }
 
     .toast {
       position: fixed;
       right: 20px;
-      bottom: 20px;
+      bottom: 36px;
       background: var(--text);
       color: var(--bg);
       padding: 10px 16px;
       border-radius: 10px;
-      font-size: 0.86rem;
+      font-size: 0.85rem;
       font-weight: 600;
       box-shadow: var(--shadow-lg);
       opacity: 0;
@@ -385,7 +428,7 @@ export function renderDashboardHtml(version) {
   <section id="loginView" class="login-wrap">
     <img src="${ICON_DATA_URI}" alt="Asamblea" class="login-icon" />
     <h1>Sala de control de Asamblea</h1>
-    <p class="login-sub">Pon a dos agentes a debatir y mejorar una propuesta por turnos, modera en directo y convoca al Juez si hace falta.</p>
+    <p class="login-sub">Dos agentes debaten en el centro; tú controlas tiempos, prompts, moderación y Tribunal desde la barra derecha.</p>
     <div class="steps-mini">
       <div class="step-chip"><strong>1. Encargo</strong>Crea la sesión</div>
       <div class="step-chip"><strong>2. A y B</strong>Copia los prompts</div>
@@ -397,229 +440,209 @@ export function renderDashboardHtml(version) {
         <label for="tokenInput">Token de acceso</label>
         <input id="tokenInput" type="password" required placeholder="Pega tu TOKEN del Worker" autocomplete="current-password" />
       </div>
-      <button class="primary" type="submit" style="width:100%">Entrar a la sala</button>
+      <button class="primary full" type="submit">Entrar a la sala</button>
     </form>
   </section>
 
-  <div id="appView" class="layout hidden">
-    <aside>
-      <button id="newSessionBtn" class="primary" type="button">+ Nueva sesión</button>
+  <div id="appView" class="app-shell hidden">
+    <!-- Columna izquierda: sesiones -->
+    <aside class="sidebar-left">
+      <button id="newSessionBtn" class="primary full" type="button">+ Nueva sesión</button>
       <input id="searchInput" type="search" placeholder="Filtrar sesiones..." aria-label="Filtrar sesiones" />
       <div class="row between">
-        <span style="font-size:0.76rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em">Sesiones</span>
+        <span style="font-size:0.74rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em">Sesiones</span>
         <button id="refreshListBtn" class="xs ghost" type="button">Actualizar</button>
       </div>
       <div id="sessionList" class="session-list"></div>
     </aside>
 
-    <main>
-      <div id="globalError" class="error-msg hidden" role="alert"></div>
-
-      <section id="createView" class="card hidden">
-        <h2>Crear nueva sesión</h2>
-        <p class="hint" style="margin:0 0 14px">Elige una plantilla rápida o describe libremente el objetivo.</p>
-        <div class="tpl-grid">
-          <button type="button" class="tpl-btn" data-tpl="texto">
-            <strong>Redactar / mejorar texto</strong>
-            <span>A redacta el borrador, B actúa como editor exigente.</span>
-          </button>
-          <button type="button" class="tpl-btn" data-tpl="codigo">
-            <strong>Revisar código con Git</strong>
-            <span>A audita y propone, B revisa e implementa en rama.</span>
-          </button>
-          <button type="button" class="tpl-btn" data-tpl="plan">
-            <strong>Analizar idea o plan</strong>
-            <span>A diseña el plan, B busca riesgos y puntos débiles.</span>
-          </button>
+    <!-- Columna central: hilo puro de la conversación -->
+    <main class="center-pane">
+      <div id="centerTopbar" class="center-topbar hidden">
+        <div class="row">
+          <h2 id="detailTitle" style="margin:0;font-size:1.1rem"></h2>
+          <span id="detailModo" class="pill"></span>
+          <span id="detailEstado" class="pill"></span>
         </div>
+        <span id="entryCount" class="pill">0 entradas</span>
+      </div>
 
-        <form id="createForm">
-          <div class="grid-2">
+      <div class="center-body">
+        <div id="globalError" class="error-msg hidden" role="alert"></div>
+
+        <section id="createView" class="card hidden">
+          <h2>Crear nueva sesión</h2>
+          <p class="hint" style="margin:0 0 12px">Elige una plantilla rápida o describe libremente el encargo.</p>
+          <div class="tpl-grid">
+            <button type="button" class="tpl-btn" data-tpl="texto">
+              <strong>Redactar / mejorar texto</strong>
+              <span>A redacta, B edita con exigencia.</span>
+            </button>
+            <button type="button" class="tpl-btn" data-tpl="codigo">
+              <strong>Revisar código con Git</strong>
+              <span>A audita, B revisa e implementa.</span>
+            </button>
+            <button type="button" class="tpl-btn" data-tpl="plan">
+              <strong>Analizar idea o plan</strong>
+              <span>A propone, B busca riesgos.</span>
+            </button>
+          </div>
+          <form id="createForm">
+            <div class="grid-2">
+              <div class="field">
+                <label for="prefijoInput">Prefijo (nombre corto)</label>
+                <input id="prefijoInput" required placeholder="ej. propuesta-web" pattern="[a-zA-Z0-9_-]+" />
+              </div>
+              <div class="field">
+                <label for="modoInput">Modo de reglas</label>
+                <select id="modoInput">
+                  <option value="general">General (redacción, diseño, análisis)</option>
+                  <option value="codigo">Código con Git (ramas/push solo B)</option>
+                </select>
+              </div>
+            </div>
             <div class="field">
-              <label for="prefijoInput">Prefijo (nombre corto)</label>
-              <input id="prefijoInput" required placeholder="ej. propuesta-web" pattern="[a-zA-Z0-9_-]+" />
-              <div class="hint">Solo letras, números, guiones o guion bajo.</div>
+              <label for="contenidoInput">Qué tienen que hacer A y B</label>
+              <textarea id="contenidoInput" required placeholder="Describe el objetivo, criterios de calidad y el rol de cada agente..."></textarea>
             </div>
-            <div class="field">
-              <label for="modoInput">Modo de reglas</label>
-              <select id="modoInput">
-                <option value="general">General (redacción, diseño, análisis, ideas)</option>
-                <option value="codigo">Código con Git (ramas y push solo por B)</option>
-              </select>
-            </div>
-          </div>
-          <div class="field">
-            <label for="contenidoInput">Qué tienen que hacer A y B</label>
-            <textarea id="contenidoInput" required placeholder="Describe el objetivo, criterios de calidad y el rol de cada agente..."></textarea>
-          </div>
-          <details style="margin-bottom:16px">
-            <summary>Ajustar límites iniciales (por defecto: 5 rondas · 60 min · 10 min/turno)</summary>
-            <div class="grid-3" style="margin-top:10px">
-              <div class="field" style="margin:0">
-                <label for="maxRondasInput">Máx. rondas</label>
-                <input id="maxRondasInput" type="number" min="1" max="50" value="5" />
+            <details style="margin-bottom:14px">
+              <summary>Límites iniciales (5 rondas · 60 min · 10 min/turno)</summary>
+              <div class="grid-3" style="margin-top:8px">
+                <div class="field" style="margin:0">
+                  <label for="maxRondasInput">Máx. rondas</label>
+                  <input id="maxRondasInput" type="number" min="1" max="50" value="5" />
+                </div>
+                <div class="field" style="margin:0">
+                  <label for="maxMinInput">Tiempo (min)</label>
+                  <input id="maxMinInput" type="number" min="5" max="1440" value="60" />
+                </div>
+                <div class="field" style="margin:0">
+                  <label for="esperaInput">Espera (min)</label>
+                  <input id="esperaInput" type="number" min="1" max="120" value="10" />
+                </div>
               </div>
-              <div class="field" style="margin:0">
-                <label for="maxMinInput">Tiempo máx. (min)</label>
-                <input id="maxMinInput" type="number" min="5" max="1440" value="60" />
-              </div>
-              <div class="field" style="margin:0">
-                <label for="esperaInput">Espera turno (min)</label>
-                <input id="esperaInput" type="number" min="1" max="120" value="10" />
-              </div>
-            </div>
-          </details>
-          <div class="row">
-            <button class="primary" type="submit">Crear sesión y generar prompts</button>
-            <button id="cancelCreateBtn" type="button" class="ghost">Cancelar</button>
-          </div>
-        </form>
-      </section>
-
-      <section id="detailView" class="hidden">
-        <div class="card">
-          <div class="row between">
+            </details>
             <div class="row">
-              <h2 id="detailTitle" style="margin:0"></h2>
-              <span id="detailModo" class="pill"></span>
-              <span id="detailEstado" class="pill"></span>
+              <button class="primary" type="submit">Crear sesión</button>
+              <button id="cancelCreateBtn" type="button" class="ghost">Cancelar</button>
             </div>
-            <div class="row">
-              <label class="check-inline">
-                <input id="autoRefreshCheck" type="checkbox" />
-                Auto (15s)
-              </label>
-              <button id="refreshDetailBtn" class="sm" type="button">Actualizar</button>
-              <button id="toggleCloseBtn" class="sm" type="button">Cerrar sesión</button>
-            </div>
-          </div>
-
-          <div class="kpi-grid">
-            <div class="kpi">
-              <span class="kpi-label">Turno actual</span>
-              <div class="kpi-value"><span id="detailTurno">—</span></div>
-            </div>
-            <div class="kpi">
-              <span class="kpi-label">Rondas</span>
-              <div class="kpi-value">
-                <span id="detailRonda">—</span>
-                <button id="addRoundsBtn" class="xs" type="button" title="Añadir 2 rondas más">+2</button>
-              </div>
-            </div>
-            <div class="kpi">
-              <span class="kpi-label">Tiempo total</span>
-              <div class="kpi-value">
-                <span id="detailTiempo">—</span>
-                <button id="addTimeBtn" class="xs" type="button" title="Ampliar 30 minutos">+30m</button>
-              </div>
-            </div>
-            <div class="kpi">
-              <span class="kpi-label">Espera por turno</span>
-              <div class="kpi-value">
-                <span id="detailEspera">—</span>
-                <button id="addWaitBtn" class="xs" type="button" title="Ampliar 5 minutos de espera">+5m</button>
-              </div>
-            </div>
-          </div>
-
-          <div id="detailNextAction" class="next-callout"></div>
-
-          <details open>
-            <summary>Encargo de la sesión</summary>
-            <div id="detailEncargo" class="entry-body"></div>
-          </details>
-        </div>
-
-        <div id="judgeBanner" class="card card-gold hidden">
-          <div class="row between">
-            <div>
-              <h3 style="margin:0 0 4px;color:var(--gold)">Tribunal disponible (Juez C)</h3>
-              <p style="margin:0;font-size:0.88rem">A y B han llegado al límite o se ha convocado el Tribunal. Puedes ampliar rondas arriba o pasar el caso al <strong>Juez C</strong> para que lea todo y dicte un laudo.</p>
-            </div>
-            <button id="bannerJudgeBtn" class="gold-btn" type="button">Convocar y copiar prompt Juez C</button>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="row between" style="margin-bottom:12px">
-            <div>
-              <h3 style="margin:0">Conectar y arrancar agentes</h3>
-              <p class="hint" style="margin:2px 0 0">Cada botón copia el prompt listo para pegar (ya lleva URL, token y prefijo).</p>
-            </div>
-            <div class="row">
-              <select id="ritmoSelect" style="width:auto;padding:5px 10px;font-size:0.82rem" aria-label="Ritmo de turnos">
-                <option value="manual">Por turnos (tú dices "tu turno")</option>
-                <option value="auto">Automático (esperan solos)</option>
-              </select>
-              <label id="pushPermWrap" class="check-inline hidden">
-                <input id="pushPermCheck" type="checkbox" />
-                B hace push sin preguntar
-              </label>
-            </div>
-          </div>
-
-          <div class="grid-3">
-            <div class="agent-card">
-              <div>
-                <h4>Agente A · Propone</h4>
-                <p>Audita, redacta el borrador inicial y aplica mejoras en cada ronda.</p>
-              </div>
-              <button id="copyABtn" class="primary sm" type="button">Copiar prompt A</button>
-            </div>
-            <div class="agent-card">
-              <div>
-                <h4>Agente B · Revisa</h4>
-                <p>Revisa cada informe, pide cambios o aprueba (e implementa en modo código).</p>
-              </div>
-              <button id="copyBBtn" class="primary sm" type="button">Copiar prompt B</button>
-            </div>
-            <div class="agent-card judge">
-              <div>
-                <h4>Juez C · Tribunal (opcional)</h4>
-                <p>Entra solo si no hay consenso o quieres una sentencia final imparcial.</p>
-              </div>
-              <button id="copyCBtn" class="gold-btn sm" type="button">Convocar y copiar Juez C</button>
-            </div>
-          </div>
-
-          <details>
-            <summary>Ver texto de los prompts y configuración MCP (JSON)</summary>
-            <p class="hint" style="margin-top:10px"><strong>Agente A</strong></p>
-            <pre id="previewA" class="code"></pre>
-            <p class="hint" style="margin-top:10px"><strong>Agente B</strong></p>
-            <pre id="previewB" class="code"></pre>
-            <p class="hint" style="margin-top:10px"><strong>Juez C (Tribunal)</strong></p>
-            <pre id="previewC" class="code"></pre>
-            <p class="hint" style="margin-top:10px"><strong>Configuración MCP (Claude / Cursor / VS Code)</strong></p>
-            <pre id="previewMcp" class="code"></pre>
-          </details>
-        </div>
-
-        <div class="card card-mod">
-          <h3 style="margin:0 0 6px;color:var(--mod)">Intervenir como moderador</h3>
-          <p class="hint" style="margin:0 0 10px">Envía una idea, aclaración o cambio de dirección. Los agentes la recibirán en <code>estado_sesion</code> en su próximo turno.</p>
-          <form id="interveneForm">
-            <div class="field" style="margin-bottom:10px">
-              <textarea id="interveneInput" style="min-height:72px" required placeholder="Ej. Priorizad simplicidad frente a rendimiento; descartad la segunda alternativa..."></textarea>
-            </div>
-            <button class="mod-btn sm" type="submit">Enviar indicación a los agentes</button>
           </form>
-        </div>
+        </section>
 
-        <div class="card">
-          <div class="row between" style="margin-bottom:12px">
-            <h3 style="margin:0">Historial de la Asamblea</h3>
-            <span id="entryCount" class="pill">0 entradas</span>
+        <section id="threadView" class="hidden">
+          <div id="detailNextAction" class="next-callout"></div>
+          <div class="encargo-card">
+            <details open>
+              <summary>Encargo de la sesión</summary>
+              <div id="detailEncargo" class="encargo-text"></div>
+            </details>
           </div>
           <div id="timeline" class="timeline"></div>
-        </div>
-      </section>
+        </section>
 
-      <div id="emptyState" class="card empty">
-        Selecciona una sesión en la izquierda o pulsa <strong>+ Nueva sesión</strong> para empezar.
+        <div id="emptyState" class="empty">
+          Selecciona una sesión a la izquierda o pulsa <strong>+ Nueva sesión</strong> para empezar.
+        </div>
       </div>
     </main>
+
+    <!-- Columna derecha: herramientas, límites, prompts y moderación -->
+    <aside class="sidebar-right">
+      <div id="toolsPlaceholder" class="empty" style="padding:36px 12px">
+        Selecciona una sesión para ver sus controles, prompts y herramientas de moderación.
+      </div>
+
+      <div id="toolsPanel" class="hidden" style="display:flex;flex-direction:column;gap:14px">
+        <!-- Estado y límites -->
+        <section class="tool-section">
+          <h3 class="tool-title">
+            <span>Control de sesión</span>
+            <button id="refreshDetailBtn" class="xs ghost" type="button">Actualizar</button>
+          </h3>
+          <div>
+            <div class="stat-row">
+              <span class="stat-label">Turno actual</span>
+              <span id="detailTurno" class="stat-val">—</span>
+            </div>
+            <div class="stat-row">
+              <span class="stat-label">Rondas</span>
+              <span class="stat-val">
+                <span id="detailRonda">—</span>
+                <button id="addRoundsBtn" class="xs" type="button" title="Añadir 2 rondas">+2</button>
+              </span>
+            </div>
+            <div class="stat-row">
+              <span class="stat-label">Tiempo total</span>
+              <span class="stat-val">
+                <span id="detailTiempo">—</span>
+                <button id="addTimeBtn" class="xs" type="button" title="Ampliar 30 min">+30m</button>
+              </span>
+            </div>
+            <div class="stat-row">
+              <span class="stat-label">Espera turno</span>
+              <span class="stat-val">
+                <span id="detailEspera">—</span>
+                <button id="addWaitBtn" class="xs" type="button" title="Ampliar 5 min">+5m</button>
+              </span>
+            </div>
+          </div>
+          <div class="row between" style="margin-top:4px">
+            <label class="check-inline">
+              <input id="autoRefreshCheck" type="checkbox" />
+              Auto (15s)
+            </label>
+            <button id="toggleCloseBtn" class="sm" type="button">Cerrar sesión</button>
+          </div>
+        </section>
+
+        <!-- Prompts de Agentes y Tribunal -->
+        <section id="agentsSection" class="tool-section">
+          <h3 class="tool-title"><span>Agentes y Tribunal</span></h3>
+          <select id="ritmoSelect" aria-label="Ritmo de turnos" style="font-size:0.82rem;padding:6px 9px">
+            <option value="manual">Por turnos (tú dices "tu turno")</option>
+            <option value="auto">Automático (esperan solos)</option>
+          </select>
+          <label id="pushPermWrap" class="check-inline hidden">
+            <input id="pushPermCheck" type="checkbox" />
+            B puede hacer push sin preguntar
+          </label>
+          <button id="copyABtn" class="primary full sm" type="button">Copiar prompt · Agente A</button>
+          <button id="copyBBtn" class="primary full sm" type="button">Copiar prompt · Agente B</button>
+          <button id="copyCBtn" class="gold-btn full sm" type="button">Convocar Tribunal · Juez C</button>
+          <p id="judgeHint" class="hint hidden" style="margin:0;color:var(--gold);font-weight:600">
+            Límite alcanzado o Tribunal activo: convoca al Juez C para dictar un laudo.
+          </p>
+          <details>
+            <summary>Ver prompts y JSON MCP</summary>
+            <p class="hint"><strong>Agente A</strong></p>
+            <pre id="previewA" class="code"></pre>
+            <p class="hint"><strong>Agente B</strong></p>
+            <pre id="previewB" class="code"></pre>
+            <p class="hint"><strong>Juez C (Tribunal)</strong></p>
+            <pre id="previewC" class="code"></pre>
+            <p class="hint"><strong>Configuración MCP</strong></p>
+            <pre id="previewMcp" class="code"></pre>
+          </details>
+        </section>
+
+        <!-- Intervención del moderador -->
+        <section class="tool-section mod">
+          <h3 class="tool-title"><span>Intervenir como moderador</span></h3>
+          <form id="interveneForm">
+            <div class="field" style="margin-bottom:8px">
+              <textarea id="interveneInput" style="min-height:76px;font-size:0.85rem" required placeholder="Envía una idea, aclaración o cambio de rumbo a los agentes..."></textarea>
+            </div>
+            <button class="mod-btn full sm" type="submit">Enviar indicación</button>
+          </form>
+        </section>
+      </div>
+    </aside>
   </div>
+
+  <footer id="statusBar" class="statusbar hidden">
+    <span id="statusSummary">0 sesiones</span>
+    <span>Asamblea v${version}</span>
+  </footer>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
@@ -759,6 +782,9 @@ export function renderDashboardHtml(version) {
       const list = $("sessionList");
       list.innerHTML = "";
       const filtered = allSessions.filter((s) => !q || s.prefijo.toLowerCase().includes(q) || s.estado.toLowerCase().includes(q));
+      const openCount = allSessions.filter((s) => s.estado === "abierta" || s.estado === "tribunal").length;
+      $("statusSummary").textContent = allSessions.length + " sesiones · " + openCount + " activas";
+
       if (!filtered.length) {
         list.innerHTML = '<div class="hint" style="padding:8px">Sin sesiones que coincidan.</div>';
         return;
@@ -779,7 +805,7 @@ export function renderDashboardHtml(version) {
 
         const meta = document.createElement("div");
         meta.className = "session-item-meta";
-        meta.textContent = s.modo + " · " + (s.max_rondas || 5) + " rondas · " + s.updated_at;
+        meta.textContent = s.modo + " · " + (s.max_rondas || 5) + " rondas";
 
         btn.append(top, meta);
         btn.addEventListener("click", () => selectSession(s.prefijo));
@@ -802,7 +828,10 @@ export function renderDashboardHtml(version) {
       currentPrefijo = prefijo;
       $("createView").classList.add("hidden");
       $("emptyState").classList.add("hidden");
-      $("detailView").classList.remove("hidden");
+      $("centerTopbar").classList.remove("hidden");
+      $("threadView").classList.remove("hidden");
+      $("toolsPlaceholder").classList.add("hidden");
+      $("toolsPanel").classList.remove("hidden");
       showError($("globalError"), "");
 
       try {
@@ -833,8 +862,10 @@ export function renderDashboardHtml(version) {
 
       $("detailNextAction").textContent = d.siguiente_accion || "";
       $("detailEncargo").textContent = s.contenido;
-      $("toggleCloseBtn").textContent = s.estado === "cerrada" ? "Reabrir sesión" : "Cerrar sesión";
-      $("judgeBanner").classList.toggle("hidden", !d.sugerir_juez);
+      $("toggleCloseBtn").textContent = s.estado === "cerrada" ? "Reabrir" : "Cerrar";
+
+      $("agentsSection").classList.toggle("gold", Boolean(d.sugerir_juez));
+      $("judgeHint").classList.toggle("hidden", !d.sugerir_juez);
 
       updatePromptPreviews();
 
@@ -846,7 +877,7 @@ export function renderDashboardHtml(version) {
       if (!items.length) {
         const empty = document.createElement("div");
         empty.className = "empty";
-        empty.textContent = "Aún no hay rondas. Copia el prompt del Agente A para iniciar el debate.";
+        empty.textContent = "Aún no hay rondas en esta conversación. Copia el prompt del Agente A en la barra derecha para empezar.";
         timeline.append(empty);
         return;
       }
@@ -927,6 +958,7 @@ export function renderDashboardHtml(version) {
       localStorage.setItem(TOKEN_KEY, token);
       $("loginView").classList.add("hidden");
       $("appView").classList.remove("hidden");
+      $("statusBar").classList.remove("hidden");
       $("connStatus").classList.remove("hidden");
       $("logoutBtn").classList.remove("hidden");
       await loadSessions();
@@ -949,6 +981,7 @@ export function renderDashboardHtml(version) {
       currentDetail = null;
       if (refreshTimer) clearInterval(refreshTimer);
       $("appView").classList.add("hidden");
+      $("statusBar").classList.add("hidden");
       $("connStatus").classList.add("hidden");
       $("logoutBtn").classList.add("hidden");
       $("loginView").classList.remove("hidden");
@@ -963,8 +996,11 @@ export function renderDashboardHtml(version) {
 
     $("newSessionBtn").addEventListener("click", () => {
       currentPrefijo = null;
-      $("detailView").classList.add("hidden");
+      $("centerTopbar").classList.add("hidden");
+      $("threadView").classList.add("hidden");
       $("emptyState").classList.add("hidden");
+      $("toolsPanel").classList.add("hidden");
+      $("toolsPlaceholder").classList.remove("hidden");
       $("createView").classList.remove("hidden");
       renderSessionList();
       $("prefijoInput").focus();
@@ -1014,7 +1050,6 @@ export function renderDashboardHtml(version) {
       showToast("Prompt del Agente B copiado");
     });
     $("copyCBtn").addEventListener("click", summonJudgeAndCopy);
-    $("bannerJudgeBtn").addEventListener("click", summonJudgeAndCopy);
 
     $("addRoundsBtn").addEventListener("click", () => {
       const next = Math.min((currentDetail?.limites?.max_rondas || 5) + 2, 50);
@@ -1026,7 +1061,7 @@ export function renderDashboardHtml(version) {
     });
     $("addWaitBtn").addEventListener("click", () => {
       const next = Math.min((currentDetail?.limites?.espera_turno_min || 10) + 5, 120);
-      adjustLimits({ espera_turno_min: next }, "+5 min de espera por turno (" + next + " min)");
+      adjustLimits({ espera_turno_min: next }, "+5 min de espera (" + next + " min)");
     });
 
     $("toggleCloseBtn").addEventListener("click", () => {
