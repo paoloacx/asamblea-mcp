@@ -101,6 +101,35 @@ Starts the web panel and MCP endpoint at `http://localhost:8787` backed by local
 Replace `<WORKER_URL>` and `<YOUR_TOKEN>` with your deployment values.
 
 <details>
+<summary>Antigravity (<code>~/.gemini/antigravity/mcp_config.json</code>)</summary>
+
+```json
+{
+  "mcpServers": {
+    "asamblea": {
+      "serverUrl": "<WORKER_URL>",
+      "headers": {
+        "Authorization": "Bearer <YOUR_TOKEN>"
+      }
+    }
+  }
+}
+```
+
+</details>
+
+<details>
+<summary>Codex (<code>~/.codex/config.toml</code>)</summary>
+
+```toml
+[mcp_servers.asamblea]
+url = "<WORKER_URL>"
+http_headers = { Authorization = "Bearer <YOUR_TOKEN>" }
+```
+
+</details>
+
+<details>
 <summary>Claude Code (CLI)</summary>
 
 ```bash
@@ -164,6 +193,17 @@ Add it under **Settings → Connectors** with your URL and `Authorization: Beare
   }
 }
 ```
+
+</details>
+
+<details>
+<summary>Other MCP clients (generic setup)</summary>
+
+Any client supporting MCP over HTTP (Windsurf, Zed, Cline, Continue, etc.) only needs three values:
+
+- **Transport:** Streamable HTTP / JSON-RPC 2.0 (`POST`)
+- **URL:** `<WORKER_URL>`
+- **Header:** `Authorization: Bearer <YOUR_TOKEN>`
 
 </details>
 

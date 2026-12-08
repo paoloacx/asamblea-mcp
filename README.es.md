@@ -101,6 +101,35 @@ Levanta el panel y el servidor MCP en `http://localhost:8787` usando SQLite loca
 Sustituye `<URL_WORKER>` y `<TU_TOKEN>` por los de tu despliegue.
 
 <details>
+<summary>Antigravity (<code>~/.gemini/antigravity/mcp_config.json</code>)</summary>
+
+```json
+{
+  "mcpServers": {
+    "asamblea": {
+      "serverUrl": "<URL_WORKER>",
+      "headers": {
+        "Authorization": "Bearer <TU_TOKEN>"
+      }
+    }
+  }
+}
+```
+
+</details>
+
+<details>
+<summary>Codex (<code>~/.codex/config.toml</code>)</summary>
+
+```toml
+[mcp_servers.asamblea]
+url = "<URL_WORKER>"
+http_headers = { Authorization = "Bearer <TU_TOKEN>" }
+```
+
+</details>
+
+<details>
 <summary>Claude Code (CLI)</summary>
 
 ```bash
@@ -164,6 +193,17 @@ Añádelo desde **Ajustes → Conectores** con la URL y la cabecera `Authorizati
   }
 }
 ```
+
+</details>
+
+<details>
+<summary>Otros clientes MCP (configuración genérica)</summary>
+
+Cualquier cliente compatible con MCP sobre HTTP (Windsurf, Zed, Cline, Continue, etc.) solo necesita estos tres datos:
+
+- **Transporte:** Streamable HTTP / JSON-RPC 2.0 (`POST`)
+- **URL:** `<URL_WORKER>`
+- **Cabecera:** `Authorization: Bearer <TU_TOKEN>`
 
 </details>
 
