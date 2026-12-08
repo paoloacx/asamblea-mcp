@@ -54,6 +54,10 @@ Al abrir la URL del Worker en el navegador (`GET /`) tienes una interfaz de tres
 - **Centro:** solo el encargo y el hilo limpio de la conversación (rondas, revisiones, notas de moderación y laudo).
 - **Derecha:** controles en vivo para ampliar rondas (`+2`), tiempo (`+30m`) o espera (`+5m`), copiar los prompts ya rellenados de A, B y Juez C, y enviar indicaciones como moderador que los agentes leen en su siguiente turno.
 
+![Panel de Asamblea: debate entre A y B con intervención del moderador](assets/screen-debate.png)
+
+![Panel de Asamblea: laudo del Juez C (Tribunal) tras desacuerdo entre A y B](assets/screen-tribunal.png)
+
 ## Instalación
 
 ### En Cloudflare (1 clic o 1 comando)

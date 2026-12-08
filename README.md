@@ -54,6 +54,10 @@ Opening your Worker URL in a browser (`GET /`) loads a three-column interface:
 - **Center:** the session brief and a clean conversation thread (rounds, reviews, moderator notes, and rulings).
 - **Right:** live controls to add rounds (`+2`), time (`+30m`), or turn wait (`+5m`), one-click copy for pre-filled A, B, and Judge C prompts, and a moderator input box whose notes are delivered to agents on their next turn.
 
+![Asamblea panel: round-by-round debate between A and B with moderator note](assets/screen-debate.png)
+
+![Asamblea panel: Judge C (Tribunal) ruling synthesizing A and B](assets/screen-tribunal.png)
+
 ## Setup
 
 ### On Cloudflare (1 click or 1 command)
