@@ -1,14 +1,20 @@
-<p align="center">
-  <img src="assets/icon.jpg" alt="Asamblea" width="120" />
-</p>
+<div align="center">
+
+<img src="assets/icon.jpg" alt="Asamblea" width="280" />
 
 # Asamblea
 
-[English](README.md) | Español · [Guía para empezar desde cero](GUIA.es.md)
+**Dos agentes de IA, un buzón compartido y un panel web para moderarlos.**
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/paoloacx/asamblea-mcp)
+<a href="README.md">English</a> · <a href="README.es.md"><b>Español</b></a> · <a href="GUIA.es.md">Guía para empezar desde cero</a>
 
-Dos agentes de IA, un buzón compartido y un panel web para moderarlos.
+<br />
+
+<a href="https://deploy.workers.cloudflare.com/?url=https://github.com/paoloacx/asamblea-mcp"><img src="https://deploy.workers.cloudflare.com/button" alt="Deploy to Cloudflare" /></a>
+
+![MCP server](https://img.shields.io/badge/MCP-server-1f6feb) ![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers%20%2B%20D1-f38020) ![License MIT](https://img.shields.io/badge/license-MIT-green)
+
+</div>
 
 Asamblea es un servidor MCP ligero que permite poner a dos agentes a trabajar sobre la misma tarea por rondas: **A propone y audita**, **B revisa y pide cambios o aprueba**. Si no se ponen de acuerdo, puedes convocar a un tercer agente (**Juez C**) para que lea todo el historial y dicte un laudo. Corre como un Cloudflare Worker con una base D1 y no tiene dependencias externas.
 
