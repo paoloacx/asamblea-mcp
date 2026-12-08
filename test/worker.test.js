@@ -109,9 +109,12 @@ test("initialize, notifications y tools/list con annotations", async () => {
     "sesion",
     "estado_sesion",
     "guardar_sesion",
+    "ajustar_sesion",
     "dejar_entregable",
     "leer_entregable",
     "revisar",
+    "intervenir",
+    "dictar_laudo",
   ]);
   for (const tool of list.data.result.tools) {
     assert.ok(tool.annotations, `Faltan annotations en ${tool.name}`);
@@ -211,7 +214,9 @@ test("GET / sirve el panel web HTML para navegadores y estado_sesion soporta inc
   assert.match(res.headers.get("Content-Type") || "", /text\/html/);
   const html = await res.text();
   assert.ok(html.includes('name="color-scheme" content="light dark"'));
-  assert.ok(html.includes("Acceder a la Asamblea"));
+  assert.ok(html.includes("Sala de control de Asamblea"));
+  assert.ok(html.includes("Intervenir como moderador"));
+  assert.ok(html.includes("Juez C"));
 
   await callTool(env, "guardar_sesion", { prefijo: "ui", contenido: "Test UI", modo: "general" });
   await callTool(env, "dejar_entregable", { clave: "ui-r1-informe", contenido: "Texto completo r1", autor: "A" });
@@ -222,4 +227,50 @@ test("GET / sirve el panel web HTML para navegadores y estado_sesion soporta inc
   );
   assert.equal(full.entregables[0].contenido, "Texto completo r1");
   assert.equal(full.entregables[0].revision_notas, "Nota detallada");
+});
+
+test("ajustar_sesion, intervenir y Tribunal (Juez C con dictar_laudo)", async () => {
+  const env = createEnv();
+
+  const juezRules = await callTool(env, "instrucciones", { modo: "juez" });
+  assert.ok(juezRules.data.result.content[0].text.includes("dictar_laudo"));
+
+  await callTool(env, "guardar_sesion", { prefijo: "trib", contenido: "Debate tecnico", modo: "general" });
+  await callTool(env, "ajustar_sesion", { prefijo: "trib", max_rondas: 7, max_minutos: 90, espera_turno_min: 15 });
+
+  await callTool(env, "intervenir", { prefijo: "trib", mensaje: "Priorizad simplicidad sobre micro-optimizaciones" });
+
+  let estado = JSON.parse((await callTool(env, "estado_sesion", { prefijo: "trib", incluir_contenido: true })).data.result.content[0].text);
+  assert.equal(estado.limites.max_rondas, 7);
+  assert.equal(estado.limites.max_minutos, 90);
+  assert.equal(estado.limites.espera_turno_min, 15);
+  assert.equal(estado.indicaciones_humano.length, 1);
+  assert.match(estado.indicaciones_humano[0].mensaje, /Priorizad simplicidad/);
+
+  // Convocar tribunal -> turno pasa a C
+  await callTool(env, "ajustar_sesion", { prefijo: "trib", estado: "tribunal" });
+  estado = JSON.parse((await callTool(env, "estado_sesion", { prefijo: "trib" })).data.result.content[0].text);
+  assert.equal(estado.turno_de, "C");
+  assert.equal(estado.sugerir_juez, true);
+
+  // Juez C decide nueva_ronda -> reabre y suma +2 rondas
+  await callTool(env, "dictar_laudo", {
+    prefijo: "trib",
+    decision: "nueva_ronda",
+    resolucion: "Falta aclarar costes; abrimos 2 rondas mas.",
+  });
+  estado = JSON.parse((await callTool(env, "estado_sesion", { prefijo: "trib" })).data.result.content[0].text);
+  assert.equal(estado.sesion.estado, "abierta");
+  assert.equal(estado.limites.max_rondas, 9);
+
+  // Juez C dicta laudo final (sintesis) -> sesion pasa a 'laudo'
+  await callTool(env, "dictar_laudo", {
+    prefijo: "trib",
+    decision: "sintesis",
+    resolucion: "Adoptamos arquitectura de A con los controles de seguridad propuestos por B.",
+  });
+  estado = JSON.parse((await callTool(env, "estado_sesion", { prefijo: "trib", incluir_contenido: true })).data.result.content[0].text);
+  assert.equal(estado.sesion.estado, "laudo");
+  assert.equal(estado.turno_de, "ninguno");
+  assert.equal(estado.laudo.estado, "sintesis");
 });

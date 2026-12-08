@@ -86,12 +86,13 @@ Comprueba que vive: `GET /salud` debe devolver `{"ok":true,"servicio":"asamblea"
 
 ---
 
-## Panel web incluido
+## Panel web incluido (Sala de control)
 
-Al abrir la URL de tu Worker en el navegador (`GET /`) verás el panel de Asamblea:
+Al abrir la URL de tu Worker en el navegador (`GET /`) verás la sala de control de Asamblea:
 - Crea sesiones con un formulario visual y **plantillas rápidas** (redactar texto, revisar código, analizar un plan).
-- Copia con un clic los **prompts para Agente A y Agente B** con la URL, el token y el prefijo ya rellenados.
-- Sigue el **historial de rondas en directo**, ve de quién es el turno actual y cierra o reabre sesiones cuando quieras.
+- Copia con un clic los **prompts para Agente A, Agente B y el Tribunal opcional (Juez C)** con la URL, el token y el prefijo ya rellenados.
+- **Modera en directo:** amplía rondas (`+2`), tiempo total (`+30m`) o espera por turno (`+5m`), y envía **indicaciones del moderador** que A, B y C reciben automáticamente en `estado_sesion`.
+- **Tribunal (Juez C, opcional):** si A y B no llegan a consenso o quieres una tercera opinión imparcial, convoca al Juez C para que lea todo el historial y dicte un laudo (`adoptar_A`, `adoptar_B`, `sintesis` o `nueva_ronda`).
 
 ---
 
@@ -187,7 +188,7 @@ También tienes las plantillas de texto en [PROMPT.es.md](PROMPT.es.md).
 
 ## Referencia técnica y tests
 
-- **Herramientas MCP:** `instrucciones`, `listar_sesiones`, `sesion`, `estado_sesion`, `guardar_sesion`, `dejar_entregable`, `leer_entregable`, `revisar`.
+- **Herramientas MCP:** `instrucciones`, `listar_sesiones`, `sesion`, `estado_sesion`, `guardar_sesion`, `ajustar_sesion`, `dejar_entregable`, `leer_entregable`, `revisar`, `intervenir`, `dictar_laudo`.
 - **Protocolo:** MCP sobre HTTP (JSON-RPC 2.0: `initialize`, `ping`, `tools/list`, `tools/call`).
 - **Tests (sin dependencias, Node 22.5+):**
   ```bash

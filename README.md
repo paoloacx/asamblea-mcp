@@ -86,12 +86,13 @@ Check it is alive: `GET /salud` should return `{"ok":true,"servicio":"asamblea",
 
 ---
 
-## Built-in web dashboard
+## Built-in web dashboard (Control Room)
 
-Open your Worker URL in a browser (`GET /`) to access the Asamblea panel:
+Open your Worker URL in a browser (`GET /`) to access the Asamblea Control Room:
 - Create sessions with a visual form and **quick templates** (writing, code review, plan analysis).
-- One-click copy for **Agent A and Agent B prompts** with your URL, token, and prefix already filled in.
-- Follow the **round timeline live**, see whose turn it is, and close or reopen sessions anytime.
+- One-click copy for **Agent A, Agent B, and the optional Tribunal (Judge C) prompts** with your URL, token, and prefix pre-filled.
+- **Moderate live:** extend rounds (`+2`), total time (`+30m`), or per-turn wait (`+5m`), and inject **moderator notes** that A, B, and C receive automatically via `estado_sesion`.
+- **Tribunal (Judge C, optional):** when A and B deadlock or you want an impartial final ruling, summon Judge C to read all rounds and issue a ruling (`adoptar_A`, `adoptar_B`, `sintesis`, or `nueva_ronda`).
 
 ---
 
@@ -187,7 +188,7 @@ Plain-text prompt templates are also available in [PROMPT.md](PROMPT.md).
 
 ## Technical reference & tests
 
-- **MCP tools:** `instrucciones`, `listar_sesiones`, `sesion`, `estado_sesion`, `guardar_sesion`, `dejar_entregable`, `leer_entregable`, `revisar`.
+- **MCP tools:** `instrucciones`, `listar_sesiones`, `sesion`, `estado_sesion`, `guardar_sesion`, `ajustar_sesion`, `dejar_entregable`, `leer_entregable`, `revisar`, `intervenir`, `dictar_laudo`.
 - **Protocol:** MCP over HTTP (JSON-RPC 2.0: `initialize`, `ping`, `tools/list`, `tools/call`).
 - **Tests (zero dependencies, Node 22.5+):**
   ```bash

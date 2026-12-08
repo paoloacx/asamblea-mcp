@@ -1,13 +1,16 @@
-// Asamblea v2.4 - Worker + D1. Buzon compartido de entregables entre agentes.
-// Herramientas: instrucciones, listar_sesiones, sesion, estado_sesion, guardar_sesion, dejar_entregable, leer_entregable, revisar.
+// Asamblea v2.5 - Worker + D1. Buzon compartido de entregables entre agentes (A, B y Tribunal opcional C).
+// Herramientas: instrucciones, listar_sesiones, sesion, estado_sesion, guardar_sesion, ajustar_sesion, dejar_entregable, leer_entregable, revisar, intervenir, dictar_laudo.
 // Protocolo: MCP sobre HTTP (JSON-RPC 2.0): initialize, ping, tools/list, tools/call.
 // Auth: cabecera "Authorization: Bearer <TOKEN>" (secreto TOKEN del Worker).
 
 import { renderDashboardHtml } from "./ui.js";
 
-const VERSION = "2.4.0";
+const VERSION = "2.5.0";
 const SUPPORTED_PROTOCOLS = ["2025-03-26", "2024-11-05"];
 const MAX_BODY_BYTES = 512 * 1024; // 512 KB
+const VALID_MODOS = ["general", "codigo"];
+const VALID_ESTADOS = ["abierta", "consenso", "tribunal", "laudo", "cerrada"];
+const VALID_DECISIONES = ["adoptar_A", "adoptar_B", "sintesis", "nueva_ronda"];
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -18,17 +21,18 @@ const CORS_HEADERS = {
 const REGLAS_BASE = [
   "REGLAS DE ITERACION DE LA ASAMBLEA (valen para cualquier sesion)",
   "",
-  "1. La sesion (herramientas 'sesion' y 'estado_sesion') te da un prefijo, el modo ('general' o 'codigo') y tu rol: A (audita y propone) o B (revisa y valida/implementa).",
+  "1. La sesion (herramientas 'sesion' y 'estado_sesion') te da un prefijo, el modo ('general' o 'codigo'), los limites configurados y tu rol: A (audita y propone), B (revisa y valida/implementa) o C (Juez / Tribunal opcional).",
   "2. Rondas numeradas. Claves de entregables: prefijo-rN-informe (N = 1, 2, 3...) y prefijo-final al cerrar. Las revisiones NO crean una clave nueva: se guardan sobre prefijo-rN-informe con la herramienta 'revisar'.",
   "3. A deja prefijo-rN-informe con dejar_entregable. B lo lee con leer_entregable, lo revisa con revisar (veredicto: aprobado, cambios o rechazado) y deja sus notas.",
   "4. Si hay cambios, A lee la revision en prefijo-rN-informe, corrige y deja prefijo-r(N+1)-informe. Y asi sucesivamente.",
-  "5. TURNOS: empieza A (deja r1-informe); B espera a ese informe; despues alternais, uno por turno. Antes de actuar, llama a estado_sesion para comprobar de quien es el turno. En modo automatico, si aun no te toca, espera y vuelve a mirar cada 2 minutos. En modo por turnos manual, haz solo tu paso actual y detente hasta que la persona responsable te de paso.",
-  "5b. TIEMPOS: espera maxima por turno del otro = 10 minutos (5 comprobaciones sin novedad). Pasado eso, para, deja prefijo-final explicando donde quedo y avisa a la persona responsable. Duracion maxima de toda la sesion = 60 minutos desde su inicio: al cumplirse, para igual.",
-  "6. PARAR cuando B da veredicto 'aprobado', o tras 5 rondas, o si dos rondas seguidas no cambian nada, o por los limites de tiempo de 5b. Al parar, A deja prefijo-final con el resultado (o con el motivo de parar). No sigas iterando despues de parar.",
+  "5. TURNOS: empieza A (deja r1-informe); B espera a ese informe; despues alternais, uno por turno. Antes de actuar, llama a estado_sesion para comprobar de quien es el turno y los limites vigentes. En modo automatico, si aun no te toca, espera y vuelve a mirar cada 2 minutos. En modo por turnos manual, haz solo tu paso actual y detente hasta que la persona responsable te de paso.",
+  "5b. TIEMPOS Y RONDAS: respeta los limites de la sesion devueltos por estado_sesion (por defecto: 5 rondas, 60 minutos totales y 10 minutos de espera por turno; la persona moderadora puede ampliarlos en directo). Al alcanzarse un limite, para, deja prefijo-final explicando donde quedo y avisa a la persona responsable.",
+  "6. PARAR cuando B da veredicto 'aprobado', o al alcanzar max_rondas, o si dos rondas seguidas no cambian nada, o por los limites de tiempo de 5b. Al parar, A deja prefijo-final con el resultado (o con el motivo de parar). No sigas iterando despues de parar.",
   "6b. APROBADO = CONSENSO: B da 'aprobado' solo si el ultimo informe cumple lo pedido y no tiene nada que cambiar; A lo confirma dejando prefijo-final con 'conforme' (o con sus objeciones, y entonces sigue otra ronda). Sin esa confirmacion de A no hay cierre por consenso.",
   "7. Quien pare avisa a la persona responsable en una linea. Nada se publica ni se da por definitivo sin su OK.",
   "8. DEDICACION: A es un agente dedicado a la Asamblea, sin ninguna otra tarea mientras dure la sesion.",
   "9. ESPERA: ambos esperan los tiempos pactados (5b) hasta llegar a consenso (6b); no cierran antes por impaciencia.",
+  "10. INDICACIONES DEL MODERADOR: si estado_sesion incluye 'indicaciones_humano', leelas siempre antes de actuar e incorpora esas directrices en tu siguiente informe o revision.",
 ].join("\n");
 
 const REGLAS_CODIGO = [
@@ -39,18 +43,27 @@ const REGLAS_CODIGO = [
   "G3. Nada se fusiona en main ni se publica sin el OK de la persona responsable.",
 ].join("\n");
 
+const REGLAS_JUEZ = [
+  "",
+  "REGLAS DEL JUEZ / TRIBUNAL (Agente C - opcional)",
+  "J1. El Juez C solo interviene cuando A y B han terminado, no llegan a consenso, o la persona moderadora lo convoca expresamente.",
+  "J2. Llama a estado_sesion con incluir_contenido: true para leer el encargo, todas las rondas, revisiones e indicaciones del moderador.",
+  "J3. Evalua los argumentos de A y B con imparcialidad y emite tu resolucion con la herramienta 'dictar_laudo' (decision: 'adoptar_A', 'adoptar_B', 'sintesis' o 'nueva_ronda').",
+  "J4. El Juez no crea ramas ni hace push; su laudo sirve de guia definitiva para la persona responsable o para una nueva ronda si asi lo decide.",
+].join("\n");
+
 const TOOLS = [
   {
     name: "instrucciones",
     description:
-      "Devuelve las reglas de iteracion de la Asamblea (rondas, claves, roles A/B, cuando parar). Llamala SIEMPRE primero, antes que cualquier otra herramienta.",
+      "Devuelve las reglas de iteracion de la Asamblea (rondas, claves, roles A/B/C, moderacion, cuando parar). Llamala SIEMPRE primero.",
     inputSchema: {
       type: "object",
       properties: {
         modo: {
           type: "string",
-          enum: ["general", "codigo"],
-          description: "Opcional. 'general' para reglas base, 'codigo' para incluir reglas de Git/ramas. Si se omite, devuelve ambas.",
+          enum: ["general", "codigo", "juez"],
+          description: "Opcional. 'general', 'codigo' (incluye Git) o 'juez' (reglas del Tribunal C). Si se omite, devuelve todas.",
         },
       },
     },
@@ -58,7 +71,7 @@ const TOOLS = [
   },
   {
     name: "listar_sesiones",
-    description: "Lista las sesiones guardadas mas recientes con su prefijo, modo y estado.",
+    description: "Lista las sesiones guardadas mas recientes con su prefijo, modo, estado y limites.",
     inputSchema: {
       type: "object",
       properties: {
@@ -72,7 +85,7 @@ const TOOLS = [
   },
   {
     name: "sesion",
-    description: "Lee la sesion guardada con un prefijo: que hay que hacer, modo y roles. Llamala despues de instrucciones.",
+    description: "Lee la sesion guardada con un prefijo: que hay que hacer, modo, limites y estado.",
     inputSchema: {
       type: "object",
       properties: {
@@ -85,7 +98,7 @@ const TOOLS = [
   {
     name: "estado_sesion",
     description:
-      "Devuelve un resumen completo de la sesion: encargo, lista de entregables con su estado/veredicto, ronda actual, de quien es el turno y tiempo transcurrido.",
+      "Devuelve un resumen completo de la sesion: encargo, limites vigentes, indicaciones del moderador, entregables, laudo del Juez C, ronda actual, turno y tiempo transcurrido.",
     inputSchema: {
       type: "object",
       properties: {
@@ -109,17 +122,37 @@ const TOOLS = [
         contenido: { type: "string", description: "Que hay que hacer y roles." },
         modo: {
           type: "string",
-          enum: ["general", "codigo"],
+          enum: VALID_MODOS,
           description: "Tipo de sesion: 'general' (por defecto) o 'codigo' (incluye reglas de Git).",
         },
         estado: {
           type: "string",
-          enum: ["abierta", "consenso", "cerrada"],
+          enum: VALID_ESTADOS,
           description: "Estado de la sesion (por defecto 'abierta').",
         },
+        max_rondas: { type: "integer", description: "Maximo de rondas (por defecto 5, rango 1-50)." },
+        max_minutos: { type: "integer", description: "Duracion maxima en minutos (por defecto 60, rango 5-1440)." },
+        espera_turno_min: { type: "integer", description: "Espera maxima por turno en minutos (por defecto 10, rango 1-120)." },
         autor: { type: "string", description: "Quien crea o actualiza la sesion." },
       },
       required: ["prefijo", "contenido"],
+    },
+    annotations: { readOnlyHint: false, idempotentHint: true, destructiveHint: false, openWorldHint: false },
+  },
+  {
+    name: "ajustar_sesion",
+    description:
+      "Ajusta limites (max_rondas, max_minutos, espera_turno_min) o el estado ('abierta', 'tribunal', 'cerrada', etc.) de una sesion existente sin reescribir el encargo.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        prefijo: { type: "string", description: "Prefijo de la sesion." },
+        max_rondas: { type: "integer", description: "Nuevo maximo de rondas (1-50)." },
+        max_minutos: { type: "integer", description: "Nueva duracion maxima en minutos (5-1440)." },
+        espera_turno_min: { type: "integer", description: "Nueva espera maxima por turno en minutos (1-120)." },
+        estado: { type: "string", enum: VALID_ESTADOS, description: "Nuevo estado de la sesion." },
+      },
+      required: ["prefijo"],
     },
     annotations: { readOnlyHint: false, idempotentHint: true, destructiveHint: false, openWorldHint: false },
   },
@@ -153,7 +186,7 @@ const TOOLS = [
   {
     name: "revisar",
     description:
-      "Marca un entregable (p.ej. prefijo-r1-informe) como aprobado, con cambios o rechazado, guardando las notas de la revision. Antes de usarla, llama a instrucciones.",
+      "Marca un entregable (p.ej. prefijo-r1-informe) como aprobado, con cambios o rechazado, guardando las notas de la revision.",
     inputSchema: {
       type: "object",
       properties: {
@@ -167,6 +200,41 @@ const TOOLS = [
         revisor: { type: "string", description: "Quien revisa (p.ej. B)." },
       },
       required: ["clave", "veredicto"],
+    },
+    annotations: { readOnlyHint: false, idempotentHint: true, destructiveHint: false, openWorldHint: false },
+  },
+  {
+    name: "intervenir",
+    description:
+      "Permite a la persona moderadora inyectar una idea, aclaracion o directriz en medio de una sesion para que A, B y C la tengan en cuenta.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        prefijo: { type: "string", description: "Prefijo de la sesion." },
+        mensaje: { type: "string", description: "Indicacion o idea del moderador." },
+        autor: { type: "string", description: "Opcional. Nombre del moderador (por defecto 'moderador')." },
+      },
+      required: ["prefijo", "mensaje"],
+    },
+    annotations: { readOnlyHint: false, idempotentHint: false, destructiveHint: false, openWorldHint: false },
+  },
+  {
+    name: "dictar_laudo",
+    description:
+      "Herramienta del Juez / Tribunal (Agente C). Emite la resolucion final tras leer todas las rondas de una sesion.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        prefijo: { type: "string", description: "Prefijo de la sesion." },
+        decision: {
+          type: "string",
+          enum: VALID_DECISIONES,
+          description: "'adoptar_A', 'adoptar_B', 'sintesis' o 'nueva_ronda' (reabre la sesion con +2 rondas).",
+        },
+        resolucion: { type: "string", description: "Explicacion clara y fundamentada del laudo." },
+        juez: { type: "string", description: "Opcional. Identificador del juez (por defecto 'Juez C')." },
+      },
+      required: ["prefijo", "decision", "resolucion"],
     },
     annotations: { readOnlyHint: false, idempotentHint: true, destructiveHint: false, openWorldHint: false },
   },
@@ -190,6 +258,13 @@ function textResult(id, text, isError = false) {
   return rpcResult(id, result);
 }
 
+function clampInt(val, fallback, min, max) {
+  if (val === undefined || val === null) return fallback;
+  const n = Number(val);
+  if (!Number.isInteger(n) || n < min || n > max) return null;
+  return n;
+}
+
 async function verifyToken(provided, expected) {
   const encoder = new TextEncoder();
   const [a, b] = await Promise.all([
@@ -207,7 +282,7 @@ async function verifyToken(provided, expected) {
 }
 
 function inferPrefijo(clave) {
-  const match = clave.match(/^(.+?)(?:-r\d+-informe|-final)$/i);
+  const match = clave.match(/^(.+?)(?:-r\d+-informe|-final|-laudo|-intervencion-\d+)$/i);
   if (match) return match[1];
   const idx = clave.indexOf("-");
   return idx > 0 ? clave.slice(0, idx) : clave;
@@ -221,20 +296,20 @@ function parseUtcDate(sqliteDatetime) {
 }
 
 function calcularEstadoTurno(sesion, entregables) {
-  if (sesion.estado === "cerrada" || sesion.estado === "consenso") {
-    return { ronda_actual: 0, turno_de: "ninguno", motivo: "Sesion en estado '" + sesion.estado + "'." };
-  }
-
+  const maxRondas = Number(sesion.max_rondas) || 5;
   const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const informeRe = new RegExp("^" + escapeRegex(sesion.prefijo) + "-r(\\d+)-informe$");
   const finalKey = sesion.prefijo + "-final";
+  const laudoKey = sesion.prefijo + "-laudo";
 
   let ultimoInforme = null;
   let maxRonda = 0;
   let finalRow = null;
+  let laudoRow = null;
 
   for (const row of entregables) {
     if (row.clave === finalKey) finalRow = row;
+    if (row.clave === laudoKey) laudoRow = row;
     const m = row.clave.match(informeRe);
     if (m) {
       const n = Number(m[1]);
@@ -245,11 +320,33 @@ function calcularEstadoTurno(sesion, entregables) {
     }
   }
 
+  if (sesion.estado === "tribunal") {
+    return {
+      ronda_actual: maxRonda,
+      turno_de: "C",
+      siguiente_accion: "Tribunal convocado: el Juez C debe revisar las rondas y emitir su resolucion con 'dictar_laudo'.",
+      sugerir_juez: true,
+      laudo: laudoRow,
+    };
+  }
+
+  if (sesion.estado === "cerrada" || sesion.estado === "consenso" || sesion.estado === "laudo") {
+    return {
+      ronda_actual: maxRonda,
+      turno_de: "ninguno",
+      siguiente_accion: "Sesion finalizada en estado '" + sesion.estado + "'.",
+      sugerir_juez: false,
+      laudo: laudoRow,
+    };
+  }
+
   if (!ultimoInforme) {
     return {
       ronda_actual: 1,
       turno_de: "A",
       siguiente_accion: "A debe dejar '" + sesion.prefijo + "-r1-informe'.",
+      sugerir_juez: false,
+      laudo: laudoRow,
     };
   }
 
@@ -258,6 +355,8 @@ function calcularEstadoTurno(sesion, entregables) {
       ronda_actual: maxRonda,
       turno_de: "B",
       siguiente_accion: "B debe revisar '" + ultimoInforme.clave + "'.",
+      sugerir_juez: false,
+      laudo: laudoRow,
     };
   }
 
@@ -267,20 +366,31 @@ function calcularEstadoTurno(sesion, entregables) {
         ronda_actual: maxRonda,
         turno_de: "ninguno",
         siguiente_accion: "Consenso cerrado con '" + finalKey + "'.",
+        sugerir_juez: false,
+        laudo: laudoRow,
       };
     }
     return {
       ronda_actual: maxRonda,
       turno_de: "A",
       siguiente_accion: "B aprobo '" + ultimoInforme.clave + "'. A debe confirmar consenso dejando '" + finalKey + "'.",
+      sugerir_juez: false,
+      laudo: laudoRow,
     };
   }
 
-  if (maxRonda >= 5) {
+  if (maxRonda >= maxRondas) {
     return {
       ronda_actual: maxRonda,
       turno_de: "A",
-      siguiente_accion: "Se alcanzo el limite de 5 rondas. A debe dejar '" + finalKey + "' y avisar a la persona responsable.",
+      siguiente_accion:
+        "Se alcanzo el limite de " +
+        maxRondas +
+        " rondas sin consenso. A debe dejar '" +
+        finalKey +
+        "' o el moderador puede ampliar rondas / convocar al Juez C.",
+      sugerir_juez: true,
+      laudo: laudoRow,
     };
   }
 
@@ -288,7 +398,17 @@ function calcularEstadoTurno(sesion, entregables) {
     ronda_actual: maxRonda + 1,
     turno_de: "A",
     siguiente_accion:
-      "B marco '" + ultimoInforme.clave + "' como '" + ultimoInforme.estado + "'. A debe dejar '" + sesion.prefijo + "-r" + (maxRonda + 1) + "-informe'.",
+      "B marco '" +
+      ultimoInforme.clave +
+      "' como '" +
+      ultimoInforme.estado +
+      "'. A debe dejar '" +
+      sesion.prefijo +
+      "-r" +
+      (maxRonda + 1) +
+      "-informe'.",
+    sugerir_juez: false,
+    laudo: laudoRow,
   };
 }
 
@@ -383,14 +503,15 @@ export default {
           const modo = args.modo;
           if (modo === "general") return textResult(id, REGLAS_BASE);
           if (modo === "codigo") return textResult(id, REGLAS_BASE + "\n" + REGLAS_CODIGO);
-          return textResult(id, REGLAS_BASE + "\n" + REGLAS_CODIGO);
+          if (modo === "juez") return textResult(id, REGLAS_BASE + "\n" + REGLAS_JUEZ);
+          return textResult(id, REGLAS_BASE + "\n" + REGLAS_CODIGO + "\n" + REGLAS_JUEZ);
         }
 
         if (name === "listar_sesiones") {
           const rawLimit = Number(args.limite);
           const limite = Number.isInteger(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 50) : 20;
           const res = await env.DB.prepare(
-            "SELECT prefijo, modo, estado, autor, created_at, updated_at FROM sesiones ORDER BY updated_at DESC LIMIT ?"
+            "SELECT prefijo, modo, estado, max_rondas, max_minutos, espera_turno_min, autor, created_at, updated_at FROM sesiones ORDER BY updated_at DESC LIMIT ?"
           )
             .bind(limite)
             .all();
@@ -405,7 +526,7 @@ export default {
             return textResult(id, "Falta el parametro 'prefijo'.", true);
           }
           const row = await env.DB.prepare(
-            "SELECT prefijo, contenido, modo, estado, autor, created_at, updated_at FROM sesiones WHERE prefijo = ?"
+            "SELECT prefijo, contenido, modo, estado, max_rondas, max_minutos, espera_turno_min, autor, created_at, updated_at FROM sesiones WHERE prefijo = ?"
           )
             .bind(prefijo.trim())
             .first();
@@ -420,7 +541,7 @@ export default {
           }
           const cleanPrefijo = prefijo.trim();
           const sesion = await env.DB.prepare(
-            "SELECT prefijo, contenido, modo, estado, autor, created_at, updated_at FROM sesiones WHERE prefijo = ?"
+            "SELECT prefijo, contenido, modo, estado, max_rondas, max_minutos, espera_turno_min, autor, created_at, updated_at FROM sesiones WHERE prefijo = ?"
           )
             .bind(cleanPrefijo)
             .first();
@@ -428,7 +549,7 @@ export default {
 
           const cols = args.incluir_contenido
             ? "id, clave, contenido, autor, estado, revision_notas, revisor, created_at, updated_at"
-            : "id, clave, autor, estado, revisor, created_at, updated_at";
+            : "id, clave, contenido, autor, estado, revisor, created_at, updated_at";
           const entRes = await env.DB.prepare(
             "SELECT " +
               cols +
@@ -436,19 +557,39 @@ export default {
           )
             .bind(cleanPrefijo)
             .all();
-          const entregables = entRes?.results || [];
-          const turno = calcularEstadoTurno(sesion, entregables);
+          const rawEntregables = entRes?.results || [];
+          const indicaciones_humano = rawEntregables
+            .filter((r) => r.estado === "indicacion")
+            .map((r) => ({ clave: r.clave, mensaje: r.contenido, autor: r.autor || "moderador", created_at: r.created_at }));
+
+          const entregables = args.incluir_contenido
+            ? rawEntregables
+            : rawEntregables.map(({ contenido: _omit, ...rest }) => rest);
+
+          const turno = calcularEstadoTurno(sesion, rawEntregables);
           const inicio = parseUtcDate(sesion.created_at);
+          const maxMinutos = Number(sesion.max_minutos) || 60;
           const minutos = inicio ? Math.max(0, Math.floor((Date.now() - inicio.getTime()) / 60000)) : null;
+          const tiempoAgotado = minutos !== null && minutos >= maxMinutos;
 
           return textResult(
             id,
             JSON.stringify(
               {
                 sesion,
-                ...turno,
+                limites: {
+                  max_rondas: Number(sesion.max_rondas) || 5,
+                  max_minutos: maxMinutos,
+                  espera_turno_min: Number(sesion.espera_turno_min) || 10,
+                },
+                ronda_actual: turno.ronda_actual,
+                turno_de: turno.turno_de,
+                siguiente_accion: turno.siguiente_accion,
+                sugerir_juez: Boolean(turno.sugerir_juez || (tiempoAgotado && sesion.estado === "abierta")),
                 minutos_transcurridos: minutos,
-                tiempo_agotado: minutos !== null && minutos >= 60,
+                tiempo_agotado: tiempoAgotado,
+                indicaciones_humano,
+                laudo: turno.laudo || null,
                 entregables,
               },
               null,
@@ -458,24 +599,135 @@ export default {
         }
 
         if (name === "guardar_sesion") {
-          const { prefijo, contenido, modo, estado, autor } = args;
+          const { prefijo, contenido, modo, estado, autor, max_rondas, max_minutos, espera_turno_min } = args;
           if (typeof prefijo !== "string" || !prefijo.trim() || typeof contenido !== "string" || !contenido.trim()) {
             return textResult(id, "Faltan los parametros 'prefijo' o 'contenido'.", true);
           }
           const cleanModo = modo ?? "general";
-          if (!["general", "codigo"].includes(cleanModo)) {
+          if (!VALID_MODOS.includes(cleanModo)) {
             return textResult(id, "El parametro 'modo' debe ser 'general' o 'codigo'.", true);
           }
           const cleanEstado = estado ?? "abierta";
-          if (!["abierta", "consenso", "cerrada"].includes(cleanEstado)) {
-            return textResult(id, "El parametro 'estado' debe ser 'abierta', 'consenso' o 'cerrada'.", true);
+          if (!VALID_ESTADOS.includes(cleanEstado)) {
+            return textResult(id, "Estado invalido. Usa: " + VALID_ESTADOS.join(", ") + ".", true);
           }
+          const maxR = clampInt(max_rondas, 5, 1, 50);
+          const maxM = clampInt(max_minutos, 60, 5, 1440);
+          const espM = clampInt(espera_turno_min, 10, 1, 120);
+          if (maxR === null || maxM === null || espM === null) {
+            return textResult(id, "Limites invalidos (max_rondas 1-50, max_minutos 5-1440, espera_turno_min 1-120).", true);
+          }
+
           await env.DB.prepare(
-            "INSERT INTO sesiones (prefijo, contenido, modo, estado, autor, created_at, updated_at) VALUES (?, ?, ?, ?, ?, datetime('now'), datetime('now')) ON CONFLICT(prefijo) DO UPDATE SET contenido = excluded.contenido, modo = excluded.modo, estado = excluded.estado, autor = excluded.autor, updated_at = datetime('now')"
+            "INSERT INTO sesiones (prefijo, contenido, modo, estado, max_rondas, max_minutos, espera_turno_min, autor, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now')) ON CONFLICT(prefijo) DO UPDATE SET contenido = excluded.contenido, modo = excluded.modo, estado = excluded.estado, max_rondas = excluded.max_rondas, max_minutos = excluded.max_minutos, espera_turno_min = excluded.espera_turno_min, autor = excluded.autor, updated_at = datetime('now')"
           )
-            .bind(prefijo.trim(), contenido, cleanModo, cleanEstado, typeof autor === "string" ? autor : null)
+            .bind(prefijo.trim(), contenido, cleanModo, cleanEstado, maxR, maxM, espM, typeof autor === "string" ? autor : null)
             .run();
-          return textResult(id, "Sesion '" + prefijo.trim() + "' guardada (modo: " + cleanModo + ", estado: " + cleanEstado + ").");
+          return textResult(
+            id,
+            "Sesion '" + prefijo.trim() + "' guardada (modo: " + cleanModo + ", estado: " + cleanEstado + ", limites: " + maxR + " rondas / " + maxM + " min)."
+          );
+        }
+
+        if (name === "ajustar_sesion") {
+          const { prefijo, max_rondas, max_minutos, espera_turno_min, estado } = args;
+          if (typeof prefijo !== "string" || !prefijo.trim()) {
+            return textResult(id, "Falta el parametro 'prefijo'.", true);
+          }
+          const cleanPrefijo = prefijo.trim();
+          const cur = await env.DB.prepare(
+            "SELECT prefijo, estado, max_rondas, max_minutos, espera_turno_min FROM sesiones WHERE prefijo = ?"
+          )
+            .bind(cleanPrefijo)
+            .first();
+          if (!cur) return textResult(id, "No hay ninguna sesion guardada con prefijo '" + cleanPrefijo + "'.", true);
+
+          const nextEstado = estado ?? cur.estado;
+          if (!VALID_ESTADOS.includes(nextEstado)) {
+            return textResult(id, "Estado invalido. Usa: " + VALID_ESTADOS.join(", ") + ".", true);
+          }
+          const nextR = clampInt(max_rondas, Number(cur.max_rondas) || 5, 1, 50);
+          const nextM = clampInt(max_minutos, Number(cur.max_minutos) || 60, 5, 1440);
+          const nextE = clampInt(espera_turno_min, Number(cur.espera_turno_min) || 10, 1, 120);
+          if (nextR === null || nextM === null || nextE === null) {
+            return textResult(id, "Limites invalidos (max_rondas 1-50, max_minutos 5-1440, espera_turno_min 1-120).", true);
+          }
+
+          await env.DB.prepare(
+            "UPDATE sesiones SET estado = ?, max_rondas = ?, max_minutos = ?, espera_turno_min = ?, updated_at = datetime('now') WHERE prefijo = ?"
+          )
+            .bind(nextEstado, nextR, nextM, nextE, cleanPrefijo)
+            .run();
+          return textResult(
+            id,
+            "Sesion '" + cleanPrefijo + "' actualizada (estado: " + nextEstado + ", rondas: " + nextR + ", tiempo: " + nextM + " min, espera: " + nextE + " min)."
+          );
+        }
+
+        if (name === "intervenir") {
+          const { prefijo, mensaje, autor } = args;
+          if (typeof prefijo !== "string" || !prefijo.trim() || typeof mensaje !== "string" || !mensaje.trim()) {
+            return textResult(id, "Faltan los parametros 'prefijo' o 'mensaje'.", true);
+          }
+          const cleanPrefijo = prefijo.trim();
+          const exists = await env.DB.prepare("SELECT prefijo FROM sesiones WHERE prefijo = ?").bind(cleanPrefijo).first();
+          if (!exists) return textResult(id, "No hay ninguna sesion guardada con prefijo '" + cleanPrefijo + "'.", true);
+
+          const countRow = await env.DB.prepare(
+            "SELECT COUNT(*) AS total FROM entregables WHERE prefijo = ? AND estado = 'indicacion'"
+          )
+            .bind(cleanPrefijo)
+            .first();
+          const num = Number(countRow?.total || 0) + 1;
+          const clave = cleanPrefijo + "-intervencion-" + num;
+
+          await env.DB.prepare(
+            "INSERT INTO entregables (prefijo, clave, contenido, autor, estado, created_at, updated_at) VALUES (?, ?, ?, ?, 'indicacion', datetime('now'), datetime('now'))"
+          )
+            .bind(cleanPrefijo, clave, mensaje.trim(), typeof autor === "string" && autor.trim() ? autor.trim() : "moderador")
+            .run();
+          await env.DB.prepare("UPDATE sesiones SET updated_at = datetime('now') WHERE prefijo = ?").bind(cleanPrefijo).run();
+          return textResult(id, "Indicacion del moderador guardada como '" + clave + "'.");
+        }
+
+        if (name === "dictar_laudo") {
+          const { prefijo, decision, resolucion, juez } = args;
+          if (
+            typeof prefijo !== "string" ||
+            !prefijo.trim() ||
+            typeof decision !== "string" ||
+            typeof resolucion !== "string" ||
+            !resolucion.trim()
+          ) {
+            return textResult(id, "Faltan los parametros 'prefijo', 'decision' o 'resolucion'.", true);
+          }
+          if (!VALID_DECISIONES.includes(decision)) {
+            return textResult(id, "La 'decision' debe ser: " + VALID_DECISIONES.join(", ") + ".", true);
+          }
+          const cleanPrefijo = prefijo.trim();
+          const cur = await env.DB.prepare("SELECT prefijo, max_rondas FROM sesiones WHERE prefijo = ?").bind(cleanPrefijo).first();
+          if (!cur) return textResult(id, "No hay ninguna sesion guardada con prefijo '" + cleanPrefijo + "'.", true);
+
+          const clave = cleanPrefijo + "-laudo";
+          await env.DB.prepare(
+            "INSERT INTO entregables (prefijo, clave, contenido, autor, estado, created_at, updated_at) VALUES (?, ?, ?, ?, ?, datetime('now'), datetime('now'))"
+          )
+            .bind(cleanPrefijo, clave, resolucion.trim(), typeof juez === "string" && juez.trim() ? juez.trim() : "Juez C", decision)
+            .run();
+
+          if (decision === "nueva_ronda") {
+            const nextRondas = Math.min((Number(cur.max_rondas) || 5) + 2, 50);
+            await env.DB.prepare(
+              "UPDATE sesiones SET estado = 'abierta', max_rondas = ?, updated_at = datetime('now') WHERE prefijo = ?"
+            )
+              .bind(nextRondas, cleanPrefijo)
+              .run();
+          } else {
+            await env.DB.prepare("UPDATE sesiones SET estado = 'laudo', updated_at = datetime('now') WHERE prefijo = ?")
+              .bind(cleanPrefijo)
+              .run();
+          }
+          return textResult(id, "Laudo registrado en '" + clave + "' con decision '" + decision + "'.");
         }
 
         if (name === "dejar_entregable") {
