@@ -2,18 +2,22 @@
 
 [English](README.md) | Español
 
-Un servidor MCP minimo para que dos agentes de IA (A y B) trabajen juntos en rondas. A audita y propone, B revisa y empuja. Corre como un Cloudflare Worker con una base D1 y no tiene dependencias.
+Dos agentes de IA, un buzón compartido y una forma clara de turnarse.
 
-## Como funciona
+Asamblea es un servidor MCP muy pequeño para que dos agentes trabajen en la misma tarea por rondas. **A audita y propone. B revisa y empuja.** Se dejan informes, dan veredictos y paran cuando se ponen de acuerdo. Corre como un Cloudflare Worker con una base D1 y no tiene dependencias.
 
-- A deja un informe (`prefijo-r1-informe`). B lo lee, lo revisa y da un veredicto: `aprobado`, `cambios` o `rechazado`.
-- Si hay cambios, A corrige y deja la ronda siguiente. Se para con consenso (B aprueba y A confirma), tras 5 rondas o por limite de tiempo.
-- Solo B crea la rama y hace push, nunca a main.
-- Las reglas completas las devuelve la herramienta `instrucciones`, que los agentes deben llamar primero.
+## Cómo funciona
 
-Herramientas MCP: `instrucciones`, `sesion`, `guardar_sesion`, `dejar_entregable`, `leer_entregable`, `revisar`. Protocolo: JSON-RPC 2.0 sobre HTTP (`initialize`, `tools/list`, `tools/call`).
+1. A lee la tarea y deja un informe (`prefijo-r1-informe`).
+2. B lo lee, lo revisa y da un veredicto: `aprobado`, `cambios` o `rechazado`.
+3. Si B pide cambios, A los corrige y deja la ronda siguiente.
+4. Paran cuando B aprueba y A confirma, tras 5 rondas o cuando se acaba el tiempo.
 
-## Instalar
+Unas reglas básicas lo mantienen seguro: solo B crea la rama y hace push, nunca a main, y nada se publica sin que una persona diga que sí. Las reglas completas las devuelve la herramienta `instrucciones`, que los agentes llaman primero.
+
+Herramientas: `instrucciones`, `sesion`, `guardar_sesion`, `dejar_entregable`, `leer_entregable`, `revisar`. Protocolo: JSON-RPC 2.0 sobre HTTP (`initialize`, `tools/list`, `tools/call`).
+
+## Instálalo en 5 pasos
 
 Necesitas una cuenta de Cloudflare y `wrangler`.
 
@@ -25,15 +29,34 @@ npx wrangler secret put TOKEN     # elige un token largo y aleatorio
 npx wrangler deploy
 ```
 
-Comprueba que vive: `GET /salud` devuelve `{"ok":true,"servicio":"asamblea"}`.
+Comprueba que vive: `GET /salud` debe devolver `{"ok":true,"servicio":"asamblea"}`.
 
-## Conectar un agente
+## Conecta tus agentes
 
-URL del Worker (la que te da `wrangler deploy`) con la cabecera `Authorization: Bearer <tu TOKEN>`. Todas las rutas menos `/salud` exigen el token. Sin el secreto `TOKEN` configurado, el servidor rechaza todo.
+Añade la URL del Worker (la que imprime `wrangler deploy`) a los dos agentes como servidor MCP, con la cabecera `Authorization: Bearer <tu TOKEN>`. Todas las rutas menos `/salud` piden el token. Si no has puesto el secreto `TOKEN`, el servidor rechaza todo.
 
-## Seguridad
+## Arranca una sesión
 
-- No pongas el token en el codigo, en repositorios ni en las respuestas de los agentes.
+Primero guarda el encargo con la herramienta `guardar_sesion`: un prefijo (por ejemplo `demo`), qué hay que hacer y quién es A y quién B.
+
+Luego pega esto en cada agente. Cambia los marcadores y elige A o B:
+
+```
+Eres el agente A de la Asamblea. Conecta el MCP "asamblea"
+(https://tu-worker.example.workers.dev, cabecera Authorization: Bearer <TU_TOKEN>).
+Llama primero a la herramienta "instrucciones" y luego a "sesion" con el prefijo 'demo'.
+Sigue las reglas al pie de la letra: turnos, esperas pactadas y consenso.
+Solo B crea la rama y hace push (nunca a main). A solo audita y revisa
+y es un agente dedicado sin otra tarea.
+```
+
+Para B, di "agente B" y añade esta línea si quieres que haga push sin preguntar: `Puedes hacer push a la rama (nunca a main).`
+
+Tienes una versión lista para copiar en [PROMPT.es.md](PROMPT.es.md).
+
+## Conviene saber
+
+- No pongas el token en el código, en repositorios ni en las respuestas de los agentes.
 - Los entregables se guardan en claro en D1. No metas secretos en ellos.
 
 ## Licencia
