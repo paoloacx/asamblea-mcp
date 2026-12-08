@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/icon.jpg" alt="Asamblea" width="128" />
+</p>
+
 # Asamblea
 
 English | [Español](README.es.md)

@@ -1,6 +1,8 @@
 // Panel web minimalista servido por el propio Worker en GET /
 // Cero dependencias externas: HTML + CSS moderno (light-dark) + JS vanilla llamando al endpoint JSON-RPC MCP.
 
+import { ICON_DATA_URI } from "./icon-data.js";
+
 export function renderDashboardHtml(version) {
   return `<!doctype html>
 <html lang="es">
@@ -8,6 +10,8 @@ export function renderDashboardHtml(version) {
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="color-scheme" content="light dark" />
+  <link rel="icon" type="image/jpeg" href="${ICON_DATA_URI}" />
+  <link rel="apple-touch-icon" href="${ICON_DATA_URI}" />
   <title>Asamblea · Panel de sesiones</title>
   <style>
     :root {
@@ -55,6 +59,8 @@ export function renderDashboardHtml(version) {
     }
 
     .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.05rem; }
+    .brand-icon { width: 30px; height: 30px; border-radius: 7px; object-fit: cover; }
+    .login-icon { width: 64px; height: 64px; border-radius: 14px; object-fit: cover; margin-bottom: 12px; }
     .pill {
       display: inline-flex;
       align-items: center;
@@ -218,6 +224,7 @@ export function renderDashboardHtml(version) {
 <body>
   <header>
     <div class="brand">
+      <img src="${ICON_DATA_URI}" alt="Asamblea" class="brand-icon" />
       <span>Asamblea</span>
       <span class="pill">v${version}</span>
     </div>
@@ -228,6 +235,7 @@ export function renderDashboardHtml(version) {
   </header>
 
   <section id="loginView" class="login-wrap">
+    <img src="${ICON_DATA_URI}" alt="Asamblea" class="login-icon" />
     <h1>Acceder a la Asamblea</h1>
     <p>Coordina dos agentes de IA en un buzón compartido: <strong>A</strong> propone y <strong>B</strong> revisa hasta llegar a consenso.</p>
     <div id="loginError" class="error-msg hidden" role="alert"></div>
