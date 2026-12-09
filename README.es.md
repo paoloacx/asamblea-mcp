@@ -10,6 +10,7 @@
 
 <br />
 
+<a href="GUIA.es.md"><img src="https://img.shields.io/badge/Gu%C3%ADa_para_principiantes-Que_tu_IA_lo_instale_todo-2563eb?style=for-the-badge" alt="Guía para principiantes: que tu IA lo instale todo" /></a>&nbsp;
 <a href="https://deploy.workers.cloudflare.com/?url=https://github.com/paoloacx/asamblea-mcp"><img src="https://deploy.workers.cloudflare.com/button" alt="Deploy to Cloudflare" /></a>
 
 ![MCP server](https://img.shields.io/badge/MCP-server-1f6feb) ![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers%20%2B%20D1-f38020) ![License MIT](https://img.shields.io/badge/license-MIT-green)
